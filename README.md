@@ -7,7 +7,7 @@
 > The keys and cipher data needed to read the game archives are **not** part of SparkIV. They are read at run time from the game's own executable on your PC (for Red Dead Redemption 2, once from the running game).
 > This repository and the program contain **no keys, cipher tables, IVs or other data taken from the games**. They contain only hashes that are used to find and verify this data in your own game files. Without the game's executable, the archives can't be opened, even with the full source code.
 
-A file browser, viewer and editor for **Grand Theft Auto IV** and **Episodes from Liberty City** (PC), with experimental, read-only support for **Red Dead Redemption 2** (PC) and **Grand Theft Auto VI** (Xbox Series).
+A file browser, viewer and editor for **Grand Theft Auto IV** and **Episodes from Liberty City** (PC), with experimental, read-only support for **Red Dead Redemption 2** (PC) and highly experimental, read-only support for **Grand Theft Auto VI** (Xbox Series and PlayStation 5).
 
 This fork rebuilds SparkIV as a **WinUI 3 app on .NET 10**. Its viewers render the game's data the way the game does. The cutscene viewer, for example, reproduces the game's lighting, shadows and post effects. Findings about the file formats and the renderer are documented under [`docs/`](docs/GtaIV/Pc/data-support.md).
 
@@ -25,7 +25,7 @@ This fork rebuilds SparkIV as a **WinUI 3 app on .NET 10**. Its viewers render t
   - text and data files, XML and a hex view.
 - An edit mode for changing game files. It has to be switched on after a warning. The original of every file is backed up before SparkIV first writes to it.
 - Experimental: browse the archives of **Red Dead Redemption 2** (PC), read-only, with the file names of [reditec/RAGE-StringsDatabase](https://github.com/reditec/RAGE-StringsDatabase). A one-time setup assistant reads the keys of the game's archives from the running game.
-- Experimental: browse the archives (RPF9) and texture pools (`.ttpf`) of **Grand Theft Auto VI** (Xbox Series), read-only. Textures (`.ztd`, `.ttpf`) and audio (`.awc`) open in the same viewers as GTA IV's. The archives' cipher is read from the game's own executable.
+- **Highly experimental, nothing finished:** browse the archives (RPF9) and texture pools (`.ttpf`) of **Grand Theft Auto VI** (Xbox Series and PlayStation 5), read-only. Textures, audio (`.awc`), 3D models (with OBJ export), decompiled scripts and the subtitle and text databases open in the same viewers as GTA IV's. Expect files that don't open and results that aren't right. The archives' cipher is read from the game's own executable (`game_scarlett_master.exe` / `eboot.bin`).
 
 ## Requirements
 
@@ -33,7 +33,7 @@ This fork rebuilds SparkIV as a **WinUI 3 app on .NET 10**. Its viewers render t
 - A **legally owned copy** of at least one of the supported games:
   - Grand Theft Auto IV and/or Episodes from Liberty City (PC);
   - Red Dead Redemption 2 (PC);
-  - Grand Theft Auto VI (Xbox Series).
+  - Grand Theft Auto VI (Xbox Series or PlayStation 5).
 - SparkIV reads the game's own files:
   - GTA IV and Episodes from Liberty City: the key the game uses to encrypt its archives is read at run time from your game's executable.
   - Red Dead Redemption 2: the keys are read once from the running game and kept on your PC; its own Oodle library decompresses the files.
@@ -62,6 +62,9 @@ Download `reditec.SparkIV-win-Setup.exe` from the [releases](https://github.com/
 - **Silent Spud** ([SilentSpud](https://github.com/SilentSpud/SparkIV)) moved it to modern .NET.
 - **reditec** has rebuilt it as a WinUI app with new viewers since 2026 and added support for RDR2 and GTA VI.
 - **PB07** helped with the Grand Theft Auto VI support, above all with the file names and the decryption.
+- The **OpenVI-CE team** built the [GTA6-StringsDatabase](https://github.com/OpenVI-CE-Team/GTA6-StringsDatabase) of
+  Grand Theft Auto VI file names. SparkIV uses it, with written permission from **i64_re** (OpenVI-CE), for file
+  names and hashed script strings.
 
 Third-party components:
 - [SharpZipLib](https://github.com/icsharpcode/SharpZipLib) (MIT)
@@ -70,6 +73,8 @@ Third-party components:
 - [Velopack](https://github.com/velopack/velopack) (MIT), installer and updates
 - [BCnEncoder.Net](https://github.com/Nominom/BCnEncoder.NET) (MIT or Unlicense), BC texture decoding
 - [Concentus](https://github.com/lostromb/concentus) (BSD-3-Clause), Opus audio decoding
+- [NVorbis](https://github.com/NVorbis/NVorbis) (MIT), Vorbis audio decoding (RDR2)
+- [FFmpeg](https://ffmpeg.org/) (LGPL 2.1 or later): SparkIV's MP3 decoder (GTA VI PS5 audio) and XMA2 decoder (GTA VI Xbox audio) are C# ports of FFmpeg's `mpegaudiodec` and `wmaprodec` code, used under the GPL as the LGPL allows; no FFmpeg library is shipped
 - zlib, through .NET's `System.IO.Compression`
 
 ## Changelog

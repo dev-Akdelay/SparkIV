@@ -38,9 +38,21 @@ namespace RageLib.GtaVI.Pc
   /// source string carried when the hashed path had it removed.</summary>
   public readonly struct Rpf9Name
   {
-    public Rpf9Name(string path, string extensionHint) { Path = path; ExtensionHint = extensionHint; }
+    public Rpf9Name(string path, string extensionHint, char status = 'v') { Path = path; ExtensionHint = extensionHint; Status = status; }
     public string Path { get; }
     public string ExtensionHint { get; }
+    /// <summary>How well the name is backed up: 'c' = confirmed (the hash matches and the name is also a string in
+    /// the game data), 'v' = verified (the 64-bit hash matches), 'l' = likely (the hash matches, but the only
+    /// source is a list with many brute-forced names). See data/names/gtavi/README.md.</summary>
+    public char Status { get; }
+    public string StatusText => Status switch { 'c' => "confirmed", 'l' => "likely", _ => "verified" };
+    /// <summary>One sentence on what <see cref="Status"/> means.</summary>
+    public string StatusReason => Status switch
+    {
+      'c' => "the path hash matches and the name is a string in the game data",
+      'l' => "the path hash matches; the only source is a name list with many brute-forced names",
+      _ => "the 64-bit path hash matches",
+    };
   }
 
   /// <summary>Process-wide path-hash dictionary for RPF9 members.</summary>
@@ -78,6 +90,17 @@ namespace RageLib.GtaVI.Pc
     public static bool TryGet(ulong hash, out Rpf9Name name)
     {
       lock (Lock) return Names.TryGetValue(hash, out name);
+    }
+
+    /// <summary>The known paths whose extension is <paramref name="extension"/> (".awc"), without it.</summary>
+    public static List<string> PathsWithExtension(string extension)
+    {
+      var list = new List<string>();
+      lock (Lock)
+        foreach (var n in Names.Values)
+          if (string.Equals(n.ExtensionHint, extension, StringComparison.OrdinalIgnoreCase))
+            list.Add(n.Path);
+      return list;
     }
 
     /// <summary>Adds every path-like token found in <paramref name="data"/> (ASCII and UTF-16LE).
@@ -154,7 +177,7 @@ namespace RageLib.GtaVI.Pc
       lock (Lock)
         foreach (var (h, p, ext) in found)
         {
-          Names[h] = new Rpf9Name(p, ext);
+          Names[h] = new Rpf9Name(p, ext, 'c');      // the leaf is a name from the game's own lists
           Dirty = true;
         }
       return found.Count;
@@ -195,7 +218,7 @@ namespace RageLib.GtaVI.Pc
         System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file));
         using var w = new StreamWriter(file, false, new UTF8Encoding(false));
         foreach (var kv in Names)
-          w.WriteLine(kv.Key.ToString("x16") + "\t" + kv.Value.Path + "\t" + (kv.Value.ExtensionHint ?? ""));
+          w.WriteLine(kv.Key.ToString("x16") + "\t" + kv.Value.Path + "\t" + (kv.Value.ExtensionHint ?? "") + "\t" + kv.Value.Status);
         foreach (string dir in FormatDirs)
           w.WriteLine("D\t" + dir);
         foreach (string leaf in Leaves)
@@ -217,7 +240,8 @@ namespace RageLib.GtaVI.Pc
           if (f.Length < 2 || !ulong.TryParse(f[0], System.Globalization.NumberStyles.HexNumber, null, out ulong h))
             continue;
           if (!Names.ContainsKey(h))
-            Names[h] = new Rpf9Name(f[1], f.Length > 2 && f[2].Length > 0 ? f[2] : null);
+            Names[h] = new Rpf9Name(f[1], f.Length > 2 && f[2].Length > 0 ? f[2] : null,
+              f.Length > 3 && f[3].Length == 1 ? f[3][0] : 'v');
         }
       }
       return true;
@@ -236,15 +260,30 @@ namespace RageLib.GtaVI.Pc
     public static int LoadNameList(string file)
     {
       if (string.IsNullOrEmpty(file) || !File.Exists(file)) return 0;
+      // the list shipped with SparkIV (Data\GTAVI.names.tsv.br) is Brotli-compressed
+      using Stream raw = File.OpenRead(file);
+      using Stream input = file.EndsWith(".br", StringComparison.OrdinalIgnoreCase)
+        ? new System.IO.Compression.BrotliStream(raw, System.IO.Compression.CompressionMode.Decompress) : raw;
+      using var reader = new StreamReader(input, System.Text.Encoding.UTF8);
       int added = 0;
       lock (Lock)
       {
-        foreach (string line in File.ReadLines(file))
+        for (string line; (line = reader.ReadLine()) != null;)
         {
+          if (line.Length == 0 || line[0] == '#') continue;
           string[] f = line.Split('\t');
           string pathField;
           ulong h;
-          if (f.Length >= 3 &&
+          char status = 'v';
+          bool given = false;
+          if (f.Length >= 2 && f[0].Length == 16 &&
+              ulong.TryParse(f[0], System.Globalization.NumberStyles.HexNumber, null, out h))
+          {
+            // "hash, path[, status]" (the shipped list and *_murmur64.tsv / file_names_extra.tsv)
+            pathField = f[1];
+            if (f.Length > 2 && f[2].Length == 1) { status = f[2][0]; given = true; }
+          }
+          else if (f.Length >= 3 &&
               ulong.TryParse(f[1], System.Globalization.NumberStyles.HexNumber, null, out h))
           {
             if (f[2] != "1") continue;              // skip unnamed rows (name is the hash)
@@ -260,7 +299,11 @@ namespace RageLib.GtaVI.Pc
           string rel = RelativeInArchive(pathField);
           if (rel.Length == 0) continue;
           SplitLeafExtension(rel, out string stem, out string ext);
-          Names[h] = new Rpf9Name(stem, ext);       // ground truth wins over guesses
+          // ground truth wins over guesses; the same name keeps 'confirmed' from an earlier source, and a list
+          // without a status column keeps the status the name already has
+          if (Names.TryGetValue(h, out var old) && string.Equals(old.Path, stem, StringComparison.OrdinalIgnoreCase) &&
+              (old.Status == 'c' || !given)) status = old.Status;
+          Names[h] = new Rpf9Name(stem, ext, status);
           added++;
         }
         if (added > 0) Dirty = true;
@@ -269,13 +312,15 @@ namespace RageLib.GtaVI.Pc
     }
 
     /// <summary>The path within its immediate archive: the part after the last
-    /// ".rpf\" (or ".rpf/"), lowercased with '/' separators.</summary>
+    /// ".rpf\" (or ".rpf/"), with '/' separators. The case is kept as the list writes it (the shipped list uses
+    /// the game's own spelling where a game file gives one, "sfx/Core.Dispatch.Dispatch_central.rpf"); the hash
+    /// is over the lower-case form.</summary>
     private static string RelativeInArchive(string full)
     {
       string s = full.Replace('\\', '/');
       int at = s.LastIndexOf(".rpf/", StringComparison.OrdinalIgnoreCase);
       if (at >= 0) s = s.Substring(at + 5);
-      return s.Trim('/').ToLowerInvariant();
+      return s.Trim('/');
     }
 
     /// <summary>Splits a relative path into its stem and the leaf's extension.</summary>
@@ -373,13 +418,16 @@ namespace RageLib.GtaVI.Pc
     {
       if (path.Length == 0 || path.Length > MaxToken) return;
       ulong h = MurmurLow64(Encoding.ASCII.GetBytes(path));
+      // a string from the game's own data: a member with this hash is confirmed
       if (Names.TryGetValue(h, out var old))
       {
-        if (old.ExtensionHint == null && extHint != null && old.Path == path)
-          Names[h] = new Rpf9Name(path, extHint);
+        // same name (the stored one may carry the game's spelling, the harvested token is lower case): keep it
+        if (string.Equals(old.Path, path, StringComparison.OrdinalIgnoreCase) &&
+            ((old.ExtensionHint == null && extHint != null) || old.Status != 'c'))
+          Names[h] = new Rpf9Name(old.Path, old.ExtensionHint ?? extHint, 'c');
         return;
       }
-      Names[h] = new Rpf9Name(path, extHint);
+      Names[h] = new Rpf9Name(path, extHint, 'c');
     }
 
     private static ulong Rotate(ulong n, int bits) => (n << bits) | (n >> (64 - bits));

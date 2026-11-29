@@ -72,6 +72,14 @@ namespace RageLib.FileSystem.Common
     /// <summary>A longer, labelled explanation shown in the status bar on selection.</summary>
     public string DetailLong { get; set; } = "";
 
+    /// <summary>How sure the file's recovered name is (archives that store only name hashes); the UI may mark
+    /// names that are not sure.</summary>
+    public RageLib.Common.NameConfidence NameConfidence { get; set; }
+
+    /// <summary>The game whose archive holds the file, where the archive format tells it ("RDR2" for RPF8), else
+    /// null. Viewers use it for game-specific names (RDR2's audio track names).</summary>
+    public string SourceGame { get; set; }
+
     /// <summary>How the member is stored ("zlib", "raw", "nested RPF", …). When
     /// "zlib", the bytes a viewer receives are already decompressed.</summary>
     public string Codec { get; set; } = "";

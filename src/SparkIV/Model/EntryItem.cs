@@ -48,6 +48,15 @@ namespace SparkIV.WinUI.Model
     public FileType Type { get; }
 
     public string Name => Entry.Name;
+
+    /// <summary>How sure a recovered file name is; marked in yellow when Settings → Names asks for it.</summary>
+    public RageLib.Common.NameConfidence NameConfidence => File?.NameConfidence ?? RageLib.Common.NameConfidence.Sure;
+    public bool IsNameMarked => Services.NameMarks.IsMarked(NameConfidence);
+    public Microsoft.UI.Xaml.Visibility PlainNameVisibility => Services.NameMarks.PlainVisibility(NameConfidence);
+    public Microsoft.UI.Xaml.Visibility MarkedNameVisibility => Services.NameMarks.MarkedVisibility(NameConfidence);
+    public Windows.UI.Text.FontStyle MarkedNameStyle => Services.NameMarks.Style(NameConfidence);
+    public string MarkedNameHint => Services.NameMarks.Hint(NameConfidence);
+
     public string Glyph => Type.Glyph;
     public string TypeName => Type.Name;
     public string SizeText { get; } = "";

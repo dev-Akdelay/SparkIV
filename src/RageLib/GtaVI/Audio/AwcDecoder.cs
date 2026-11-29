@@ -4,7 +4,9 @@
  GTA VI (RPF9) audio wave container decoder: turns an AWC stream's stored
  codec data into 16-bit interleaved PCM for playback and WAV export.
 
- GTA VI AWC audio is Opus (codec 0x0B) at 48 kHz, or occasionally raw PCM16.
+ GTA VI AWC audio is Opus (codec 0x0B) at 48 kHz, or occasionally raw PCM16; a few streams (vehicle
+ engines and other loops) are XMA2 (codec 5, Xbox; XmaDecoder) or MP3 (codec 7, PS5; Mp3Decoder), and
+ some Xbox streams are 32-bit float PCM (codec 2).
  The Opus framing was taken from rpf9-explorer's native OpusPreview.cpp and
  verified against real members:
 
@@ -97,7 +99,11 @@ namespace RageLib.GtaVI.Audio
       return stream.Codec switch
       {
         AwcCodec.Pcm => DecodePcm(spans, data, channels, stream.SampleRate, maxSeconds),
+        AwcCodec.Float => DecodeFloat(spans, data, channels, stream.SampleRate, maxSeconds),
+        AwcCodec.Mp3 => DecodeMp3(stream, spans, data, channels, maxSeconds),
+        AwcCodec.Xma2 => DecodeXma2(stream, spans, data, channels, maxSeconds),
         AwcCodec.Opus => TrimOpus(DecodeOpus(spans, data, channels, maxSeconds)),
+        AwcCodec.Vorbis when stream.VorbisHeaders != null => DecodeVorbis(stream, spans, data, channels, maxSeconds),
         _ => throw new NotSupportedException($"Codec {stream.CodecName} cannot be decoded; export the raw data instead."),
       };
     }
@@ -200,6 +206,62 @@ namespace RageLib.GtaVI.Audio
       return new AwcDecodedAudio(buffer.ToArray(), channels, sampleRate <= 0 ? OpusRate : sampleRate);
     }
 
+    // GTA VI (Xbox) codec 2: 32-bit float samples.
+    private static AwcDecodedAudio DecodeFloat(List<Span> spans, byte[] data, int channels, int sampleRate, int maxSeconds)
+    {
+      long maxFrames = maxSeconds > 0 ? (long)maxSeconds * Math.Max(1, sampleRate) : long.MaxValue;
+      var buffer = new GrowBuffer(0);
+      long frames = 0;
+      foreach (var span in spans)
+      {
+        long end = span.Offset + span.Size;
+        for (long at = span.Offset; at + 4 <= end && frames < maxFrames; at += 4)
+        {
+          buffer.Add(ToShort(BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan((int)at))));
+          if (buffer.Count % channels == 0) frames++;
+        }
+      }
+      return new AwcDecodedAudio(buffer.ToArray(), channels, sampleRate <= 0 ? OpusRate : sampleRate);
+    }
+
+    private static short ToShort(float f) => (short)Math.Clamp((int)MathF.Round(f * 32767f), short.MinValue, short.MaxValue);
+
+    // GTA VI (PlayStation 5) codec 7: MPEG-1 Layer III frames, back to back (Mp3Decoder, ported from FFmpeg).
+    // The encoder's and decoder's delay (576 + 529 = 1105 samples of near silence at the start, MP3's standard)
+    // is cut off: measured against the Xbox build's XMA2 of the same sounds (vehicle engines), which then line up
+    // sample for sample. The stream's sample count cuts off the last frame's padding.
+    private const int Mp3Delay = 1105;
+
+    private static AwcDecodedAudio DecodeMp3(AwcStream stream, List<Span> spans, byte[] data, int channels, int maxSeconds)
+    {
+      var decoder = new Mp3Decoder();
+      var samples = new List<float>();
+      long max = maxSeconds > 0 ? (long)maxSeconds * Math.Max(1, stream.SampleRate) : 0;
+      if (stream.Samples > 0) max = max > 0 ? Math.Min(max, stream.Samples) : stream.Samples;
+      foreach (var span in spans)
+        decoder.DecodeAll(data.AsSpan((int)span.Offset, (int)span.Size), samples, max > 0 ? max + Mp3Delay : 0);
+      int ch = decoder.Channels > 0 ? decoder.Channels : channels;
+      int rate = decoder.SampleRate > 0 ? decoder.SampleRate : stream.SampleRate;
+      int skip = Math.Min(Mp3Delay * ch, samples.Count);
+      var pcm = new short[samples.Count - skip];
+      for (int i = 0; i < pcm.Length; i++) pcm[i] = ToShort(samples[skip + i]);
+      return new AwcDecodedAudio(pcm, ch, rate);
+    }
+
+    // GTA VI (Xbox) codec 5: XMA2 packets (XmaDecoder, WMA Pro ported from FFmpeg).
+    private static AwcDecodedAudio DecodeXma2(AwcStream stream, List<Span> spans, byte[] data, int channels, int maxSeconds)
+    {
+      var decoder = new XmaDecoder(channels, stream.SampleRate);
+      var samples = new List<float>();
+      long max = maxSeconds > 0 ? (long)maxSeconds * Math.Max(1, stream.SampleRate) : 0;
+      if (stream.Samples > 0) max = max > 0 ? Math.Min(max, stream.Samples) : stream.Samples;
+      foreach (var span in spans)
+        decoder.DecodeAll(data.AsSpan((int)span.Offset, (int)span.Size), samples, max);
+      var pcm = new short[samples.Count];
+      for (int i = 0; i < pcm.Length; i++) pcm[i] = ToShort(samples[i]);
+      return new AwcDecodedAudio(pcm, channels, stream.SampleRate);
+    }
+
     private static AwcDecodedAudio DecodeOpus(List<Span> spans, byte[] data, int channels, int maxSeconds)
     {
       IOpusDecoder decoder = OpusCodecFactory.CreateDecoder(OpusRate, channels, null);
@@ -247,6 +309,91 @@ namespace RageLib.GtaVI.Audio
         }
       }
       return new AwcDecodedAudio(buffer.ToArray(), channels, OpusRate);
+    }
+
+    // RDR2 Vorbis: the data is a run of 2048-byte blocks of packets, each after its u16 length (0 ends a block),
+    // like the Opus framing above; the three header packets come from the format chunk. NVorbis decodes them
+    // directly (no Ogg container); the last packet carries the stream's sample count so the padding is cut off.
+    private static AwcDecodedAudio DecodeVorbis(AwcStream stream, List<Span> spans, byte[] data, int channels, int maxSeconds)
+    {
+      var packets = new List<byte[]>(stream.VorbisHeaders);
+      foreach (var span in spans)
+      {
+        long end = span.Offset + span.Size;
+        for (long blockStart = span.Offset; blockStart < end; blockStart += 2048)
+        {
+          int blockLen = (int)Math.Min(2048, end - blockStart);
+          int p = 0;
+          while (p + 2 <= blockLen)
+          {
+            int bytes = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan((int)blockStart + p));
+            if (bytes == 0 || bytes > blockLen - p - 2) break;
+            packets.Add(data.AsSpan((int)blockStart + p + 2, bytes).ToArray());
+            p += 2 + bytes;
+          }
+        }
+      }
+
+      var decoder = new NVorbis.StreamDecoder(new VorbisPackets(packets, stream.Samples)) { ClipSamples = true };
+      int rate = decoder.SampleRate > 0 ? decoder.SampleRate : stream.SampleRate;
+      int ch = decoder.Channels > 0 ? decoder.Channels : channels;
+      long maxFrames = maxSeconds > 0 ? (long)maxSeconds * rate : long.MaxValue;
+      if (stream.Samples > 0) maxFrames = Math.Min(maxFrames, stream.Samples);
+      var buffer = new GrowBuffer(rate * ch);
+      var floats = new float[4096 * ch];
+      var shorts = new short[floats.Length];
+      long frames = 0;
+      while (frames < maxFrames)
+      {
+        int read = decoder.Read(floats, 0, floats.Length);
+        if (read <= 0) break;
+        int take = read / ch;
+        if (frames + take > maxFrames) take = (int)(maxFrames - frames);
+        for (int i = 0; i < take * ch; i++)
+          shorts[i] = (short)Math.Clamp((int)MathF.Round(floats[i] * 32767f), short.MinValue, short.MaxValue);
+        buffer.AddRange(shorts, take * ch);
+        frames += take;
+      }
+      return new AwcDecodedAudio(buffer.ToArray(), ch, rate);
+    }
+
+    /// <summary>Hands NVorbis the packets of one stream in order (headers first); no seeking.</summary>
+    private sealed class VorbisPackets : NVorbis.Contracts.IPacketProvider
+    {
+      private readonly List<byte[]> _packets;
+      private readonly long _samples;
+      private int _next;
+
+      public VorbisPackets(List<byte[]> packets, long samples) { _packets = packets; _samples = samples; }
+
+      public bool CanSeek => false;
+      public int StreamSerial => 0;
+      public long GetGranuleCount() => _samples;
+      public NVorbis.Contracts.IPacket GetNextPacket() => _next < _packets.Count ? Make(_next++) : null;
+      public NVorbis.Contracts.IPacket PeekNextPacket() => _next < _packets.Count ? Make(_next) : null;
+      public long SeekTo(long granulePos, int preRoll, NVorbis.Contracts.GetPacketGranuleCount getPacketGranuleCount)
+        => throw new NotSupportedException();
+
+      private NVorbis.Contracts.IPacket Make(int i)
+      {
+        var packet = new VorbisPacket(_packets[i]);
+        if (i == _packets.Count - 1)
+        {
+          packet.IsEndOfStream = true;
+          if (_samples > 0) packet.GranulePosition = _samples;
+        }
+        return packet;
+      }
+    }
+
+    private sealed class VorbisPacket : NVorbis.DataPacket
+    {
+      private readonly byte[] _data;
+      private int _pos;
+      public VorbisPacket(byte[] data) { _data = data; }
+      protected override int TotalBits => _data.Length * 8;
+      protected override int ReadNextByte() => _pos < _data.Length ? _data[_pos++] : -1;
+      public override void Reset() { _pos = 0; base.Reset(); }
     }
 
     /// <summary>A simple doubling short[] accumulator, to avoid List&lt;short&gt; churn on long tracks.</summary>

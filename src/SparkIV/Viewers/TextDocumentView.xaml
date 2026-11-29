@@ -94,7 +94,17 @@
             </Border>
         </Grid>
 
-        <TextBlock x:Name="CaretStatus" Grid.Row="2" Margin="4,0,0,0" Style="{StaticResource CaptionTextBlockStyle}"
-                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        <Grid Grid.Row="2" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="CaretStatus" Margin="4,0,0,0" Style="{StaticResource CaptionTextBlockStyle}"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <!-- What the yellow names in the text mean (shown while the text has some) -->
+            <TextBlock x:Name="NameLegend" Grid.Column="1" Visibility="Collapsed" HorizontalAlignment="Right" Margin="0,0,4,0"
+                       Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource UncertainNameBrush}"
+                       TextTrimming="CharacterEllipsis" />
+        </Grid>
     </Grid>
 </UserControl>

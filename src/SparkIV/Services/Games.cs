@@ -95,8 +95,11 @@ namespace SparkIV.WinUI.Services
 
   internal static class Games
   {
-    /// <summary>GTA VI's files are those of the Xbox Series build (game_scarlett_master.exe).</summary>
+    /// <summary>GTA VI's files of the Xbox Series build (game_scarlett_master.exe).</summary>
     public const string XboxSeries = "Xbox Series";
+
+    /// <summary>GTA VI's files of the PlayStation 5 build (a decrypted eboot.bin next to the RPF9 archives).</summary>
+    public const string PlayStation5 = "PlayStation 5";
 
     public static Game GtaIV { get; } = new Game(
       "gtaiv", "Grand Theft Auto IV", "IV", new[] { "Windows" }, new[] { "" }, "GTAIV.exe",
@@ -122,9 +125,9 @@ namespace SparkIV.WinUI.Services
     /// executable next to the archive (see RageLib.FileSystem.GtaVIFileSystem). No key is loaded here.
     /// </summary>
     public static Game GtaVI { get; } = new Game(
-      "gtavi", "Grand Theft Auto VI", "VI", new[] { XboxSeries }, new[] { "" },
+      "gtavi", "Grand Theft Auto VI", "VI", new[] { XboxSeries, PlayStation5 }, new[] { "" },
       RageLib.FileSystem.GtaVIFileSystem.ExecutableName,
-      folder => System.IO.File.Exists(Path.Combine(folder, RageLib.FileSystem.GtaVIFileSystem.ExecutableName)),
+      folder => RageLib.FileSystem.GtaVIFileSystem.GameExecutable(folder) != null,
       folder => null,
       () => null);
 
@@ -168,9 +171,10 @@ namespace SparkIV.WinUI.Services
       for (var dir = new DirectoryInfo(Path.GetDirectoryName(full)!); dir != null; dir = dir.Parent)
       {
         string folder = dir.FullName;
-        if (System.IO.File.Exists(Path.Combine(folder, RageLib.FileSystem.GtaVIFileSystem.ExecutableName)))
+        if (RageLib.FileSystem.GtaVIFileSystem.GameExecutable(folder) is string gtaviExe)
         {
-          return new GameInstall(GtaVI, folder, XboxSeries);
+          bool ps5 = Path.GetFileName(gtaviExe).Equals(RageLib.FileSystem.GtaVIFileSystem.Ps5ExecutableName, StringComparison.OrdinalIgnoreCase);
+          return new GameInstall(GtaVI, folder, ps5 ? PlayStation5 : XboxSeries);
         }
         if (System.IO.File.Exists(Path.Combine(folder, "RDR2.exe")))
         {

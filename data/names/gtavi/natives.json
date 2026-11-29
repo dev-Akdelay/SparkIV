@@ -1,0 +1,1327 @@
+{
+ "ANIMSCENE": {
+  "0x47AD80BB81FD40B6": {
+   "name": "_SET_ANIM_EVENT_CALLBACK",
+   "confidence": "guess",
+   "comment": "(entity or anim scene, struct hash event: breakout, knees, hit, loop, unhook, interact, knockedout, scriptevent, delegate) ; registers a script function for an animation event, several events per entity in a row. Source: story-script usage round 4 (SparkIV, tools/re/gtavi_script/usage/natusage4.py)."
+  },
+  "0x6E60C14FB1196778": {
+   "name": "_CREATE_ANIM_SCENE",
+   "confidence": "likely",
+   "comment": "(struct hash scene such as scripted@story@int_bank@..., int flags, playback list, 0, 1) -> anim scene object with a Load() method. Same five parameters as RDR2 ANIMSCENE::_CREATE_ANIM_SCENE(animDict, flags, playbackListName, p3, p4); the last two are 0 and 1 in all 1,933 GTA VI calls with literals and in 96 % / 98 % of the RDR2 calls. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  }
+ },
+ "AUDIO": {
+  "0x2CD66CE71C0564AB": {
+   "name": "_START_CONVERSATION",
+   "confidence": "guess",
+   "comment": "(struct hash dialogue root such as ci_up_hcrbpr_v1_intro, rob_drive_s2_ch4, air_beach_goto_left) -> int; called once when a stored flag is not yet set (`if (!started) X(root)`). Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0x76F3D6A5B7FCA811": {
+   "name": "_GET_CONVERSATION_CHOICE",
+   "confidence": "guess",
+   "comment": "(struct hash dialogue line such as ie_cacoo_ilo1_accept_c, ci_up_bbnshp_v7_finished) -> int, -1 when none; scripts switch on it after _IS_CONVERSATION_ACTIVE (`switch (X(line) - -1)`). Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0x8B8397A4EF56FD70": {
+   "name": "_GET_CONVERSATION_STATUS",
+   "confidence": "guess",
+   "comment": "(struct hash dialogue line/root such as air_truck_mw_pol1, csc_drt_final_britt_death, sfh_taxi_continue_holding) -> int; scripts store it and compare it with 5 (`if (status != 5)`) in a loop over pending lines (1,855 calls in 545 scripts). Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0xACBAA14528621104": {
+   "name": "_STOP_CONVERSATION",
+   "confidence": "guess",
+   "comment": "(struct hash dialogue root, bool, bool) -> int; called after _IS_CONVERSATION_ACTIVE, then the stored root is cleared. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xCADBD4B810AEDBD1": {
+   "name": "_RELEASE_CONVERSATION",
+   "confidence": "guess",
+   "comment": "(struct hash dialogue root such as ci_up_hcrbpr_v2_dr_expl_1, clb_deal_drive2_gangarea) ; called right after _STOP_CONVERSATION(root, 0, 0) on the same stored root, which is then cleared (`X(root); root = {}`). Source: story-script usage round 4 (SparkIV, tools/re/gtavi_script/usage/natusage4.py)."
+  },
+  "0xD099E30AE1338986": {
+   "name": "_IS_CONVERSATION_ACTIVE",
+   "confidence": "guess",
+   "comment": "(struct hash dialogue root such as clb_deal_shootout_remind, ie_secdd_v2_ig2_intro) -> bool; scripts return early while it is true. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xF5F5E1980FE3A8F1": {
+   "name": "_IS_CONVERSATION_READY",
+   "confidence": "guess",
+   "comment": "(struct hash dialogue root such as csc_trh_rvsea_permit, rob_bank_c_karim_brief, clb_deal_club_to_car) -> bool; scripts return 0 while it is false before they start the conversation. Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  }
+ },
+ "DECORATOR": {
+  "0x889D0264BB249D8D": {
+   "name": "DECOR_GET_INT",
+   "confidence": "guess",
+   "comment": "(entity, struct hash key) -> int; 141 keys, three of them in 95 % of the calls; one key holds GET_GAME_TIMER() + n. Same signature as RDR2 DECOR_GET_INT, but no key matches an RDR2 decorator name. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xAD59F6F01770B280": {
+   "name": "DECOR_SET_INT",
+   "confidence": "guess",
+   "comment": "(entity, struct hash key, int value) -> bool; counterpart of DECOR_GET_INT (same keys). Same signature and BOOL result as RDR2 DECOR_SET_INT. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  }
+ },
+ "ENTITY": {
+  "0x0121BBE16337CEB2": {
+   "name": "SET_ENTITY_ROTATION",
+   "confidence": "confirmed",
+   "comment": "Arg(veh).Arg(Vec3{0,0,90}).Arg(2).Arg(true); live 2026-11-27: flips last car upright"
+  },
+  "0x0F04157E0D2A0329": {
+   "name": "GET_DISTANCE_ENTITY_TO_COORD",
+   "confidence": "guess"
+  },
+  "0x15BCF836160842C5": {
+   "name": "_SET_ENTITY_COORDS_AND_HEADING",
+   "confidence": "guess",
+   "comment": "(entity, vector3, float heading taken from a location's rotation z, 0, 1, float -1.0); sibling of SET_ENTITY_COORDS with the heading. RDR2 _SET_ENTITY_COORDS_AND_HEADING. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x18DF83E9A16B15F6": {
+   "name": "DELETE_ENTITY",
+   "confidence": "likely",
+   "comment": "gated on current script being in list DC90BE8; veh -> destroy ring 0x28D2250"
+  },
+  "0x210599E39B0BDC4B": {
+   "name": "HAS_ENTITY_CLEAR_LOS_TO_ENTITY",
+   "confidence": "guess",
+   "comment": "(entity, entity such as PLAYER_PED_ID(), int trace flags (0x10E, 0x61011EE, 0x22302094), 0) -> bool; checked before mission peds react to the player. Like GTA V HAS_ENTITY_CLEAR_LOS_TO_ENTITY(entity1, entity2, traceType). Source: story-script usage round 4 (SparkIV, tools/re/gtavi_script/usage/natusage4.py)."
+  },
+  "0x2142081B5B71B7FE": {
+   "name": "FREEZE_ENTITY_POSITION",
+   "confidence": "likely",
+   "comment": "only caller of fixed-physics core 0x1C786E0; live: no effect on the driven car, retest on parked car / NPC / prop; live 2026-11-27: no effect on player or parked car"
+  },
+  "0x2E7315027B8AAD03": {
+   "name": "DOES_ENTITY_EXIST",
+   "confidence": "guess",
+   "comment": "(entity, int flags, nearly always 1026) -> bool; typical guard `DOES_ENTITY_EXIST(e, 1026) && !IS_ENTITY_DEAD(e, 1)`. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x3893EDB145357016": {
+   "name": "GET_ENTITY_BONE_INDEX_BY_NAME",
+   "confidence": "likely",
+   "comment": "RDR2 scripts: same constant arguments as ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME (0xBACA8FE9C76C124E); score 2.25, next 0.50, 3 shared constants, e.g. seat_pside_f, seat_dside_f, boot. Source: rdr2-scripts (SparkIV)."
+  },
+  "0x3BD903475A3C78C9": {
+   "name": "SET_ENTITY_INVINCIBLE",
+   "confidence": "confirmed",
+   "comment": "live: Arg(ped).Arg(true) = no damage"
+  },
+  "0x3BF3E1677C6F8AE2": {
+   "name": "SET_ENTITY_COLLISION",
+   "confidence": "guess",
+   "comment": "engine 0x309CA80(ent,b,b); Arg(veh).Arg(false).Arg(true): car falls through map?; live: no effect"
+  },
+  "0x3CD34B701F635079": {
+   "name": "GET_ENTITY_ROTATION",
+   "confidence": "likely",
+   "comment": "Arg(ped).Arg(2)"
+  },
+  "0x46F179E0F2F92ADD": {
+   "name": "SET_ENTITY_CAN_BE_DAMAGED",
+   "confidence": "likely",
+   "comment": "Arg(ped).Arg(false): same flag bit 0x10 as invincible, inverted"
+  },
+  "0x492847A4521D779D": {
+   "name": "GET_ENTITY_POPULATION_TYPE",
+   "confidence": "likely"
+  },
+  "0x4D5F4AE35AED4C0E": {
+   "name": "DOES_ENTITY_HAVE_PHYSICS",
+   "confidence": "likely"
+  },
+  "0x51ABEE187023A594": {
+   "name": "HAS_ANIM_EVENT_FIRED",
+   "confidence": "likely",
+   "comment": "RDR2 scripts: same constant arguments as ENTITY::HAS_ANIM_EVENT_FIRED (0x5851CC48405F4A07); score 7.54, next 1.60, 14 shared constants, e.g. ADF2FE7E, D60E64BB, C9B954EA, FFC528E4, 34D7C0E3, 6ED7AA10. Source: rdr2-scripts (SparkIV)."
+  },
+  "0x54F86920946442C7": {
+   "name": "ATTACH_ENTITY_TO_ENTITY",
+   "confidence": "likely",
+   "comment": "attach a prop 1 m above the player"
+  },
+  "0x5650E9B5DFB780F2": {
+   "name": "DOES_ENTITY_HAVE_DRAWABLE",
+   "confidence": "guess"
+  },
+  "0x58378840A04BF80F": {
+   "name": "SET_ENTITY_LOD_DIST",
+   "confidence": "guess",
+   "comment": "writes ent+0x88 u16; getter 0xD56B797C20DBF2F3"
+  },
+  "0x5ACC207E04945AEF": {
+   "name": "GET_ENTITY_SPEED",
+   "confidence": "likely",
+   "comment": "drive and read"
+  },
+  "0x5B994B1F68096953": {
+   "name": "GET_ENTITY_TYPE",
+   "confidence": "likely",
+   "comment": "ped -> 1, car -> 2"
+  },
+  "0x5C8A0210F5D85AB9": {
+   "name": "IS_ENTITY_AN_OBJECT",
+   "confidence": "likely"
+  },
+  "0x6C024422F1CAC1EA": {
+   "name": "SET_ENTITY_ANGULAR_VELOCITY",
+   "confidence": "confirmed",
+   "comment": "live 2026-11-27: spins the car (angular velocity)"
+  },
+  "0x6C660BB25792A0F9": {
+   "name": "GET_ENTITY_COORDS",
+   "confidence": "confirmed",
+   "comment": "live 2026-11-26"
+  },
+  "0x6DEF2C9A2589560C": {
+   "name": "GET_ENTITY_MODEL",
+   "confidence": "guess",
+   "comment": "(entity) -> 64-bit model key; compared with key(...) constants and passed to GET_MODEL_DIMENSIONS. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x7736AFC7CCE82124": {
+   "name": "IS_ENTITY_DEAD",
+   "confidence": "guess",
+   "comment": "(entity, bool, nearly always 1) -> bool; used as !IS_ENTITY_DEAD(ped, 1) after DOES_ENTITY_EXIST, like GTA V IS_ENTITY_DEAD(entity, p1). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x7CD027BC15860A21": {
+   "name": "SET_ENTITY_VISIBLE",
+   "confidence": "guess",
+   "comment": "engine 0x1FD4240 toggles a render-flag pair; Arg(ped).Arg(false).Arg(false) -> ped invisible?; live: no effect on player or car"
+  },
+  "0x8A3BB2FCB3507760": {
+   "name": "SET_ENTITY_COORDS",
+   "confidence": "guess",
+   "comment": "(entity, vector3, 0, 1, 1, float -1.0); often followed by SET_ENTITY_HEADING. RDR2 SET_ENTITY_COORDS(entity, x, y, z, xAxis, yAxis, zAxis, clearArea); GTA VI ends with a float. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x91692E90E3664484": {
+   "name": "SET_ENTITY_VELOCITY",
+   "confidence": "likely",
+   "comment": "Arg(veh).Arg(Vec3{0,0,20}) = car jumps; live: small upward push only (works, weak)"
+  },
+  "0x91D0AAF83DCF226A": {
+   "name": "GET_ENTITY_HEADING",
+   "confidence": "likely",
+   "comment": "turn and read"
+  },
+  "0x95BE623A0D24F67E": {
+   "name": "GET_ENTITY_SPEED_VECTOR",
+   "confidence": "likely"
+  },
+  "0xA03313B33C26950B": {
+   "name": "IS_ENTITY_A_VEHICLE",
+   "confidence": "likely"
+  },
+  "0xA44F6468DBED263F": {
+   "name": "GET_ENTITY_FORWARD_VECTOR",
+   "confidence": "guess",
+   "comment": "matrix row +0x50"
+  },
+  "0xAE9F3C41A9C67419": {
+   "name": "GET_ENTITY_UPRIGHT_VALUE",
+   "confidence": "likely",
+   "comment": "1.0 standing, <0 upside down"
+  },
+  "0xB24B442EEC7E6F09": {
+   "name": "IS_ENTITY_A_MISSION_ENTITY",
+   "confidence": "likely",
+   "comment": "population bits ent+232 == 0x180000"
+  },
+  "0xBA3B9AE430D463F9": {
+   "name": "SET_ENTITY_HEADING",
+   "confidence": "likely",
+   "comment": "Arg(me).Arg(90.0f); live: no effect"
+  },
+  "0xBE5526B5EF621C25": {
+   "name": "IS_ENTITY_UPSIDEDOWN",
+   "confidence": "likely",
+   "comment": "flip a car"
+  },
+  "0xCCC0F63B0EA170A2": {
+   "name": "APPLY_FORCE_TO_ENTITY",
+   "confidence": "likely",
+   "comment": "Arg(car).Arg(1).Arg(Vec3{0,0,30}).Arg(Vec3{}).Arg(0).Arg(false).Arg(false).Arg(true).Arg(false).Arg(true); live: no effect on last car"
+  },
+  "0xD1F0E9882BD42914": {
+   "name": "_IS_HANDLE_VALID",
+   "confidence": "guess",
+   "comment": "(handle) -> bool; called on a 16-byte handle only after checking it is not empty (Guid.op_Equality), 16,260 calls. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xD225B15A307E896E": {
+   "name": "IS_ENTITY_A_PED",
+   "confidence": "likely"
+  },
+  "0xD56B797C20DBF2F3": {
+   "name": "GET_ENTITY_LOD_DIST",
+   "confidence": "guess"
+  },
+  "0xF7D1A79123E63D77": {
+   "name": "SET_ENTITY_AS_MISSION_ENTITY",
+   "confidence": "guess",
+   "comment": "(entity, 1, 1); called right after a named ped or vehicle was fetched or created. RDR2 SET_ENTITY_AS_MISSION_ENTITY(entity, scriptHostObject, grabFromOtherScript). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  }
+ },
+ "HUD": {
+  "0x19FD7C058006B8CD": {
+   "name": "_SET_INTERACTION_OPTION_CALLBACK",
+   "confidence": "guess",
+   "comment": "(option, delegate); set right after _SET_INTERACTION_OPTION_ACTION on a new option. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x1E2183CFA8476A5B": {
+   "name": "_ENABLE_INTERACTION_OPTION",
+   "confidence": "guess",
+   "comment": "(interaction option: talk, taunt, provoke, defuse, give, rob) ; the counterpart of _REMOVE_INTERACTION_OPTION on the same stored options (one sets a state field to 1, the other to 2). Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0x2138E9FF1666FAAD": {
+   "name": "_SET_TEXT_DURATION",
+   "confidence": "guess",
+   "comment": "(int milliseconds: 7500 in 336 of 368 calls, 5000, 9000, -1) ; always right after _SHOW_TEXT(_GET_TEXT_FROM_DATABASE(...)): how long the text stays. Source: story-script usage round 5 (SparkIV, tools/re/gtavi_script/usage/natusage5.py)."
+  },
+  "0x2383CE86E9D52467": {
+   "name": "_GET_TEXT_FROM_DATABASE",
+   "confidence": "guess",
+   "comment": "(out, struct hash text database such as idb_shop_menu, ag_hunt, ag_tl, sfh_taxi, idb_vehiclemod, key) -> string; those names are the subtitle/text databases in data/lang/<language>_final.rpf (idb_shop_menu.zldbmt); the result goes to _0xBB8C275AF34A2E1E with a 7,500 ms duration. Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0x476D759F624BD885": {
+   "name": "_SET_INTERACTION_STYLE",
+   "confidence": "guess",
+   "comment": "(interaction, hash style such as invisible, 0) ; called right after _CREATE_INTERACTION, before its tags and options (`arg7 != 0 ? joaat(\"invisible\") : …`). Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0x48226A6B6C29437C": {
+   "name": "_ADD_INTERACTION_OPTION_TAG",
+   "confidence": "guess",
+   "comment": "(option, hash tag such as priority_high); called several times on a freshly added interaction option. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x4C941FA2C85614FE": {
+   "name": "_CREATE_INTERACTION",
+   "confidence": "guess",
+   "comment": "(hash type, entity or bone name such as interactionpoint_01, handle_dside_m, boot_lock, position..., 1, 0, ..., 0, 0) -> interaction; followed by _ADD_INTERACTION_OPTION calls on the result. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x6377BDA09140EF83": {
+   "name": "_SET_INTERACTION_OPTION_ACTION",
+   "confidence": "guess",
+   "comment": "(option, struct hash action: insult, question, taunt, talk, defuse, provoke, give); set on an option right after it is added to an interaction, together with a callback delegate. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x930F936E10AE013E": {
+   "name": "_DOES_INTERACTION_EXIST",
+   "confidence": "guess",
+   "comment": "(interaction) -> bool; checked on stored _CREATE_INTERACTION results before they are created again or removed with _REMOVE_INTERACTION. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x9AFBCFD872BA77EC": {
+   "name": "_SET_INTERACTION_OPTION_DELEGATE",
+   "confidence": "guess",
+   "comment": "(interaction option from _GET_INTERACTION_OPTION_BY_ACTION, delegate) ; the script's function to run for the option (`X(option, new Delegate(obj, &func))`), followed by _0x00F6E2618E1D85F7(option). Source: story-script usage round 4 (SparkIV, tools/re/gtavi_script/usage/natusage4.py)."
+  },
+  "0xA484B343073ABC02": {
+   "name": "_ADD_INTERACTION_OPTION",
+   "confidence": "guess",
+   "comment": "(interaction, hash option) -> option; the option then gets _SET_INTERACTION_OPTION_ACTION, _SET_INTERACTION_OPTION_CALLBACK and _ADD_INTERACTION_OPTION_TAG. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xBB8C275AF34A2E1E": {
+   "name": "_SHOW_TEXT",
+   "confidence": "guess",
+   "comment": "(string) ; always takes the result of _GET_TEXT_FROM_DATABASE(text database, key) and is followed by _0x2138E9FF1666FAAD(7500), a display time in milliseconds. Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0xBBCCC7479BF59946": {
+   "name": "_GET_INTERACTION_OPTION_BY_ACTION",
+   "confidence": "guess",
+   "comment": "(interaction, hash action: talk, taunt, rob, give, decline, accept, insult, defuse) -> option; the actions are the ones _SET_INTERACTION_OPTION_ACTION sets. Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0xBF3072E0CFFAE89E": {
+   "name": "_DOES_INTERACTION_OPTION_EXIST",
+   "confidence": "guess",
+   "comment": "(option) -> bool; checked on stored _ADD_INTERACTION_OPTION results. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xCD4EDA6803090AFB": {
+   "name": "_ADD_INTERACTION_TAG",
+   "confidence": "guess",
+   "comment": "(interaction, hash tag) ; called once or more on the result of _CREATE_INTERACTION, next to _0x476D759F624BD885, before options are added (like _ADD_INTERACTION_OPTION_TAG on options). Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0xD00BBC05BA38C563": {
+   "name": "_REMOVE_INTERACTION",
+   "confidence": "guess",
+   "comment": "(interaction); `if (interaction && _DOES_INTERACTION_EXIST(interaction)) { _REMOVE_INTERACTION(interaction); interaction = 0; }`. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xE269CCAD7058F5EE": {
+   "name": "_REMOVE_INTERACTION_OPTION",
+   "confidence": "guess",
+   "comment": "(interaction option: talk, taunt, rob, give, decline, accept, defuse, provoke) ; called in loops over a script's stored options when it cleans up, and on single options once their condition no longer holds. Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0xE6BEECFBD2FD1986": {
+   "name": "_GET_INTERACTION_OPTION",
+   "confidence": "guess",
+   "comment": "(interaction, hash option) -> option; like _ADD_INTERACTION_OPTION but for an option that exists, the result gets _SET_INTERACTION_OPTION_ACTION or is tested. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  }
+ },
+ "INTERIOR": {
+  "0xA3B96F8F322C9361": {
+   "name": "GET_INTERIOR_AT_COORDS",
+   "confidence": "guess",
+   "comment": "(vector3) -> int; compared with GET_INTERIOR_FROM_ENTITY(...). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xA89B909E4BE89767": {
+   "name": "GET_INTERIOR_FROM_ENTITY",
+   "confidence": "guess",
+   "comment": "(entity) -> int; compared between two entities and with GET_INTERIOR_AT_COORDS(GET_ENTITY_COORDS(...)). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  }
+ },
+ "LAW": {
+  "0x2A828C7687AE881B": {
+   "name": "SUPPRESS_CRIME_THIS_FRAME",
+   "confidence": "likely",
+   "comment": "RDR2 scripts: same constant arguments as LAW::SUPPRESS_CRIME_THIS_FRAME (0x785177E4D57D7389); score 6.51, next 2.11, 16 shared constants, e.g. 3EBA7A37, 5011F613, 54A85DDC, 5098CC5A, 80FDC759, 6629D2F4. Source: rdr2-scripts (SparkIV)."
+  }
+ },
+ "MATH": {
+  "0x06F98A13115019C0": {
+   "name": "_VECTOR_CROSS",
+   "confidence": "likely",
+   "comment": "(vector3 a, vector3 b) -> a x b"
+  },
+  "0x16DA34BADFD445EB": {
+   "name": "_TRANSFORM_POINT",
+   "confidence": "likely",
+   "comment": "(quaternion q, vector3 t, vector3 p) -> q * p + t (local -> world)"
+  },
+  "0x1D0555307B605F8A": {
+   "name": "_ARE_VECTORS_NEARLY_EQUAL",
+   "confidence": "likely",
+   "comment": "(vector3 a, vector3 b, float tolerance) -> |a.i - b.i| <= tolerance for x, y, z"
+  },
+  "0x25FF7C675A285834": {
+   "name": "_VECTOR_NORMALIZE",
+   "confidence": "likely",
+   "comment": "(vector3 v) -> v / |v| (xyz)"
+  },
+  "0x41BD4E31917C5AEF": {
+   "name": "_VECTOR_LERP",
+   "confidence": "likely",
+   "comment": "(float t, vector3 a, vector3 b) -> a + t*(b - a)"
+  },
+  "0x4449261FC4102397": {
+   "name": "_VECTOR_DISTANCE",
+   "confidence": "likely",
+   "comment": "(vector3 a, vector3 b) -> |a - b| (xyz)"
+  },
+  "0x527163D2EBCE5901": {
+   "name": "_PERLIN_NOISE_3D",
+   "confidence": "likely",
+   "comment": "(vector3 p) -> improved Perlin noise + 0.5, clamped to [0, 1]"
+  },
+  "0x53DA6DDBC0DADAA4": {
+   "name": "_QUAT_FROM_TO",
+   "confidence": "likely",
+   "comment": "(vector3 from, vector3 to) -> shortest rotation from 'from' to 'to'"
+  },
+  "0x5E0BCBEB228DF00B": {
+   "name": "_QUAT_FROM_EULER",
+   "confidence": "likely",
+   "comment": "(vector3 euler radians) -> quaternion"
+  },
+  "0x61E0D6465AD78AFB": {
+   "name": "_QUAT_LOOK_AT",
+   "confidence": "likely",
+   "comment": "(vector3 target, vector3 origin, byte forwardAxis, byte upAxis, vector3 upTarget) -> rotation whose forward axis points from origin to target, up axis towards upTarget"
+  },
+  "0x74B68D0A64C21EB3": {
+   "name": "_TRANSFORM_INVERSE_POINT",
+   "confidence": "likely",
+   "comment": "(quaternion q, vector3 t, vector3 p) -> conjugate(q) * (p - t) (world -> local)"
+  },
+  "0x7640533B8ABF1655": {
+   "name": "_QUAT_LOOK_AT_ROTATED_UP",
+   "confidence": "likely",
+   "comment": "(vector3 target, quaternion upRotation, vector3 origin, byte forwardAxis, byte upAxisInRotation, byte upAxis) -> like _QUAT_LOOK_AT, up = upRotation * axis"
+  },
+  "0x7C8AC0F560017D7F": {
+   "name": "_VECTOR_ANGLE",
+   "confidence": "likely",
+   "comment": "(vector3 a, vector3 b) -> acos(clamp(dot(a,b)/(|a||b|))) in radians"
+  },
+  "0x7E150FA21ADC5E1F": {
+   "name": "_TRANSFORM_INVERSE",
+   "confidence": "likely",
+   "comment": "(quaternion q, vector3 t) -> (conjugate(q), -(conjugate(q) * t))"
+  },
+  "0x83BA93D87006F38E": {
+   "name": "_QUAT_FROM_AXIS_ANGLE",
+   "confidence": "likely",
+   "comment": "(vector3 axis, float radians) -> quaternion"
+  },
+  "0x90F8BA5B0E2D4FCE": {
+   "name": "_WRAP_ANGLE",
+   "confidence": "likely",
+   "comment": "(float radians) -> angle wrapped to [-pi, pi]"
+  },
+  "0x94B7B94C14707DBF": {
+   "name": "_QUAT_SLERP",
+   "confidence": "likely",
+   "comment": "(float t, quaternion a, quaternion b) -> spherical interpolation"
+  },
+  "0xABF30063C8C9F685": {
+   "name": "_VECTOR_DOT",
+   "confidence": "likely",
+   "comment": "(vector3 a, vector3 b) -> dot (xyz)"
+  },
+  "0xAE4D2A87E110B846": {
+   "name": "_QUAT_NLERP",
+   "confidence": "likely",
+   "comment": "(float t, quaternion a, quaternion b) -> normalize(lerp(a, +-b, t)), shortest path"
+  },
+  "0xB228F1A9A107367F": {
+   "name": "_QUAT_TO_EULER",
+   "confidence": "likely",
+   "comment": "(quaternion q) -> vector3 euler radians"
+  },
+  "0xB6FFECAB2549FE11": {
+   "name": "_RANDOM_FLOAT",
+   "confidence": "likely",
+   "comment": "() -> random float in [0, 1) (multiply-with-carry generator)"
+  },
+  "0xC6DF776D9053B4A3": {
+   "name": "_TRANSFORM_RELATIVE",
+   "confidence": "likely",
+   "comment": "(quaternion qa, vector3 ta, quaternion qb, vector3 tb) -> inverse(A) * B"
+  },
+  "0xC8A929793818F6BF": {
+   "name": "_QUAT_INVERSE_ROTATE_VECTOR",
+   "confidence": "likely",
+   "comment": "(quaternion q, vector3 v) -> conjugate(q) * v"
+  },
+  "0xD428C97CC219B340": {
+   "name": "_QUAT_CONJUGATE",
+   "confidence": "likely",
+   "comment": "(quaternion q) -> (-x, -y, -z, w) = inverse of a unit quaternion"
+  },
+  "0xD48FDE10275D4C71": {
+   "name": "_TRANSFORM_MULTIPLY",
+   "confidence": "likely",
+   "comment": "(quaternion qa, vector3 ta, quaternion qb, vector3 tb) -> (qa * qb, ta + qa * tb)"
+  },
+  "0xE3C343F66DED7D96": {
+   "name": "_QUAT_MULTIPLY",
+   "confidence": "likely",
+   "comment": "(quaternion a, quaternion b) -> a * b"
+  },
+  "0xEF69383F9A5F5FEC": {
+   "name": "_QUAT_ROTATE_VECTOR",
+   "confidence": "likely",
+   "comment": "(quaternion q, vector3 v) -> q * v"
+  }
+ },
+ "MISC": {
+  "0x030EFF3E882056A7": {
+   "name": "GET_FRAME_COUNT",
+   "confidence": "guess",
+   "comment": "() -> int, compared with a stored value to do something once per frame. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x2FAB58182347222A": {
+   "name": "GET_MODEL_DIMENSIONS",
+   "confidence": "guess",
+   "comment": "(model key, out minimum, out maximum); scripts then compute maximum - minimum. RDR2 GET_MODEL_DIMENSIONS(model, Vector3* min, Vector3* max). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x471E04DBEAF88D46": {
+   "name": "_CREATE_DEFAULT_VALUE",
+   "confidence": "guess",
+   "comment": "(context, typeof(T), out value) ; called when a value is null (`if (!*v) X(ctx, typeof(bool/int/string), v)`), a runtime helper of the script language (3,918 calls in 8 shared scripts). Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0x582C0998B0981713": {
+   "name": "GET_GAME_TIMER",
+   "confidence": "guess",
+   "comment": "() -> int milliseconds; used as max(GET_GAME_TIMER() + 1000, 1) for timeouts and compared with stored times. Handler calls the timer function directly (no lock). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x635B9DBEC306DF1D": {
+   "name": "_MARK_FIELD_CHANGED",
+   "confidence": "guess",
+   "comment": "(field address) ; called right after a field of a script object is written (`s0->b_21 = s1; X(&obj->m_21)`), 5,532 calls in 70 scripts. Handler passes the pointer to one engine call; a change notification is a guess. Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0xD0D3FDB70A5FEE95": {
+   "name": "_IS_FLOW_FLAG_SET",
+   "confidence": "guess",
+   "comment": "(hash flag, e.g. flowchapter1, flowchapter2) -> bool; story-progress checks. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xDEFC528DB7C473AB": {
+   "name": "GET_SYSTEM_TIME",
+   "confidence": "guess",
+   "comment": "() -> int milliseconds, a second clock besides GET_GAME_TIMER (stored as start time, X() + 5000 timeouts); which clock it is is a guess. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xEB259A73699446F5": {
+   "name": "_SET_MAP_STATE",
+   "confidence": "guess",
+   "comment": "(struct hash group such as shop, struct hash area such as ie_cacoo, air_beach_restricted, mtl_pain_restrictedarea, struct hash state: active, disabled, enabled, inactive, off, open, removed, int milliseconds 1000..3000000, bool, 0, 0, int) ; switches named world/area states with a duration. Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0xED16F67F17EC96DA": {
+   "name": "_GET_TYPE_HANDLE",
+   "confidence": "guess",
+   "comment": "(object.GetType(x)) -> value hashed with ValueType.GetHashCode; the body of every generated T::v2 GetHashCode override (5,650 calls). A runtime helper of the script language. Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  }
+ },
+ "OBJECT": {
+  "0x0BE8DEC0405B71D0": {
+   "name": "DOES_OBJECT_OF_TYPE_EXIST_AT_COORDS",
+   "confidence": "likely"
+  },
+  "0x395269F19E3F424E": {
+   "name": "_SET_DOOR_FLAGS",
+   "confidence": "guess",
+   "comment": "(door from _GET_DOOR_BY_NAME such as prop_am_door_jason_slidingrear_01a, bool, int flags, int flags mask, int) ; the flags are bit sets the script ORs together right before the call. Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0x99F2649F4A35382E": {
+   "name": "_GET_DOOR_ENTITY_BY_NAME",
+   "confidence": "guess",
+   "comment": "(struct hash door name such as prop_am_door_jason_slidingrear_01a) -> entity handle (16 bytes); passed on to entity calls, while _GET_DOOR_BY_NAME gives the door-system handle. Source: story-script usage round 4 (SparkIV, tools/re/gtavi_script/usage/natusage4.py)."
+  },
+  "0xADC134C21B0AB75D": {
+   "name": "_SET_DOOR_LOCKED",
+   "confidence": "guess",
+   "comment": "(door from _GET_DOOR_BY_NAME such as prop_am_door_jason_slidingrear_01a, bool, 1 in 445 of 458 calls) ; called on several doors in a row when a scene starts; locked is a guess. Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0xB8F41C8FCC445A9F": {
+   "name": "_GET_DOOR_BY_NAME",
+   "confidence": "guess",
+   "comment": "(hash door name, e.g. prop_am_door_jason_slidingrear_01a, door_lo_int1_01_0) -> door; result goes to door state/flag natives. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xD86113579EC79365": {
+   "name": "DOOR_SYSTEM_SET_OPEN_RATIO",
+   "confidence": "guess",
+   "comment": "(door from _GET_DOOR_BY_NAME such as door_lo_int1_01_0, float ratio 1.0 / -1.0 / 0.8 / -0.78, bool, int 0..2). Same four parameters as GTA V DOOR_SYSTEM_SET_OPEN_RATIO(doorHash, ajar, requestDoor, forceUpdate). Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0xE7B4FE10ADC1E3B8": {
+   "name": "_SET_DOOR_FLAG",
+   "confidence": "guess",
+   "comment": "(door from _GET_DOOR_BY_NAME, int flag bit such as 1 << 9, bool). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  }
+ },
+ "PAD": {
+  "0xA1607A446D5B2865": {
+   "name": "DISABLE_CONTROL_ACTION",
+   "confidence": "likely",
+   "comment": "RDR2 scripts: same constant arguments as PAD::DISABLE_CONTROL_ACTION (0xFE99B66D079CF6BC); score 14.25, next 5.55, 46 shared constants, e.g. 07B8BEAF, CF8A4ECA, F84FA74F, A987235F, D9D0E1C0, 4D8FB4C1. Source: rdr2-scripts (SparkIV)."
+  },
+  "0xFCF521ABE199E7EF": {
+   "name": "_SET_CONTROL_CONTEXT",
+   "confidence": "guess",
+   "comment": "RDR2 scripts: same constant arguments as PAD::_SET_CONTROL_CONTEXT (0x2804658EB7D8A50B); score 1.00, next 0.25, 2 shared constants, e.g. 250A2665, 7685CCAB. Source: rdr2-scripts (SparkIV)."
+  }
+ },
+ "PATHFIND": {
+  "0xF7E0789049D65D67": {
+   "name": "_GET_NEAREST_ROUTE_POINT",
+   "confidence": "guess",
+   "comment": "(struct hash route such as rob_drive_route_cops, csc_eco_whale/csc_eco_whale_sneakroute1, vector3 position (GET_ENTITY_COORDS of the player or a mission ped), out int index (set to -1 first), 0, -1) -> bool; scripts compare the index with a point number (`if (index > 0xD)`) to see how far along a route someone is (755 calls in 75 scripts). Source: story-script usage round 4 (SparkIV, tools/re/gtavi_script/usage/natusage4.py)."
+  }
+ },
+ "PED": {
+  "0x093C2D7884DFB077": {
+   "name": "SET_PED_AS_NO_LONGER_NEEDED",
+   "confidence": "guess",
+   "comment": "(ped from _0xCFF4391AEED220A9(name) such as dn_10_lucretia_law_group_receptionist_1, hotel_widow, chester) ; called when a script lets go of named characters, followed by _0x06270AD55E098FD2(name). Like GTA V SET_PED_AS_NO_LONGER_NEEDED; a guess. Source: story-script usage round 4 (SparkIV, tools/re/gtavi_script/usage/natusage4.py)."
+  },
+  "0x13334B63760A1852": {
+   "name": "_SET_PED_DESIRED_LOCO_MOTION_TYPE",
+   "confidence": "likely",
+   "comment": "RDR2 scripts: same constant arguments as PED::_SET_PED_DESIRED_LOCO_MOTION_TYPE (0x89F5E7ADECCCB49C); score 2.17, next 0.83, 6 shared constants, e.g. injured, Scared, sad, Nervous, normal, ANGRY. Source: rdr2-scripts (SparkIV)."
+  },
+  "0x376D4AEC811ACEE7": {
+   "name": "GET_PED_CONFIG_FLAG",
+   "confidence": "likely",
+   "comment": "read 1049 after setting it"
+  },
+  "0x3F1794613C2B48AB": {
+   "name": "SET_ENTITY_HEALTH",
+   "confidence": "likely",
+   "comment": "Arg(ped).Arg(50.0f): health bar drops; live: set 200 no visible effect"
+  },
+  "0x40BE3B9CE6EC01B3": {
+   "name": "SET_PED_CONFIG_FLAG",
+   "confidence": "likely",
+   "comment": "flag 1049 = no damage (feature_map_4)"
+  },
+  "0x49EC11AA34BD501D": {
+   "name": "GET_PED_MAX_HEALTH",
+   "confidence": "likely",
+   "comment": "Get<float>() > 0"
+  },
+  "0x52D2DBC84749BCF1": {
+   "name": "_SET_PED_PERSONALITY",
+   "confidence": "likely",
+   "comment": "RDR2 scripts: same constant arguments as PED::_SET_PED_PERSONALITY (0xB8B6430EAD2D2437); score 3.00, next 0.00, 3 shared constants, e.g. 94D5B205, 282B445D, 4CB13DF7. Source: rdr2-scripts (SparkIV)."
+  },
+  "0x5917EB1574E171CA": {
+   "name": "_SET_PED_COMBAT_STYLE_MOD",
+   "confidence": "guess",
+   "comment": "RDR2 scripts: same constant arguments as PED::_SET_PED_COMBAT_STYLE_MOD (0x8B1E8E35A6E814EA); score 1.50, next 0.00, 2 shared constants, e.g. 64F125F6, 8A620413. Source: rdr2-scripts (SparkIV)."
+  },
+  "0x61E3F9C208A4F29D": {
+   "name": "_PUT_PED_INTO_VEHICLE",
+   "confidence": "guess",
+   "comment": "(ped, vehicle, int seat: -1 most often, also 0..7); called when IS_PED_IN_VEHICLE(ped, vehicle) is false. Same parameters as SET_PED_INTO_VEHICLE(ped, vehicle, seatIndex), but that name belongs to 0xEE3A097B6582F6EB (confirmed live), so this is a sibling (perhaps the warp variant). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x65042FA8B2635EFF": {
+   "name": "SET_PED_COMBAT_MOVEMENT",
+   "confidence": "guess",
+   "comment": "(ped, int 0..3); values 1 > 2 > 0 > 3 in frequency, as in RDR2's SET_PED_COMBAT_MOVEMENT calls (1: 514, 2: 373, 0: 167, 3: 10); set together with combat styles. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x76405DE098A97F2F": {
+   "name": "SET_PED_STAMINA_FULL_FRACTION",
+   "confidence": "confirmed",
+   "comment": "Arg(ped).Arg(1.0f) = full heal; live 2026-11-26: refills sprint stamina (not health)"
+  },
+  "0x7D27C5CF626B8C34": {
+   "name": "GET_RELATIONSHIP_BETWEEN_PEDS",
+   "confidence": "guess",
+   "comment": "(ped, ped) -> int; scripts compare the result with 1 before they act (`if (X(enemy, player) != 1) return`). Like GTA V / RDR2 GET_RELATIONSHIP_BETWEEN_PEDS(ped1, ped2). Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0x7D62226D37F58B53": {
+   "name": "SET_PED_RELATIONSHIP_GROUP_HASH",
+   "confidence": "likely",
+   "comment": "(ped, hash group): rel_player_enemy, rel_player_ally, rel_player_dislike, rel_gang_kingfishers, cop, civ, criminal, ... Same role and parameters as RDR2/GTA V SET_PED_RELATIONSHIP_GROUP_HASH(ped, hash). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x7E61DEB7D20A1709": {
+   "name": "_SET_PED_DISTRACTION_PROFILE",
+   "confidence": "guess",
+   "comment": "(ped, hash profile: high_distraction, medium_distraction, low_distraction, gang_guard, high_distraction_ignore_ilo) ; set on mission peds next to their relationship group and config flags (742 calls in 240 scripts). Source: story-script usage round 4 (SparkIV, tools/re/gtavi_script/usage/natusage4.py)."
+  },
+  "0x7EBB327E03C24663": {
+   "name": "SET_PED_DEFENSIVE_AREA_VOLUME",
+   "confidence": "likely",
+   "comment": "(ped, volume from _GET_VOLUME_BY_NAME, 0, 0, 0), next to combat-style calls such as script_cautiousdefender. Same five parameters as RDR2 SET_PED_DEFENSIVE_AREA_VOLUME(ped, volume, p2, p3, p4). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x7F07AEBCA854B5CF": {
+   "name": "IS_PED_DEAD_OR_DYING",
+   "confidence": "guess",
+   "comment": "(ped, bool) -> bool; `if (!X(PLAYER_PED_ID(), 0))` before acting, next to relationship calls on mission peds. Like GTA V IS_PED_DEAD_OR_DYING(ped, p1); a guess. Source: story-script usage round 4 (SparkIV, tools/re/gtavi_script/usage/natusage4.py)."
+  },
+  "0x8BC575A37533FAF9": {
+   "name": "_SET_PED_COMBAT_STYLE",
+   "confidence": "likely",
+   "comment": "RDR2 scripts: same constant arguments as PED::_SET_PED_COMBAT_STYLE (0x8ACC0506743A8A5C); score 11.00, next 0.00, 11 shared constants, e.g. 71BA8EB3, 09E5657A, 49EF25C3, 4DF324C3, AF4995FE, 93D2004B. Source: rdr2-scripts (SparkIV)."
+  },
+  "0x91F71D5FF7D9FD87": {
+   "name": "SET_PED_NAME_DEBUG",
+   "confidence": "likely",
+   "comment": "RDR2 scripts: same constant arguments as PED::SET_PED_NAME_DEBUG (0x98EFA132A4117BE1); score 3.00, next 0.00, 3 shared constants, e.g. First, Second, Third. Source: rdr2-scripts (SparkIV)."
+  },
+  "0x9268240B607556B2": {
+   "name": "SET_BLOCKING_OF_NON_TEMPORARY_EVENTS",
+   "confidence": "guess",
+   "comment": "(ped, bool) ; set on named mission peds before tasks and with rel_player_ally (0 x2,373, 1 x820 with literals). Handler forwards (handle, value != 0). Like GTA V / RDR2 SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(ped, toggle); the role is a guess. Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0x9351E011CE38F58E": {
+   "name": "_GET_CHARACTER_PED",
+   "confidence": "guess",
+   "comment": "(character) -> ped handle; takes _GET_CHARACTER_BY_NAME(\"player_lucia\") etc. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x9959D871B7A60E03": {
+   "name": "IS_PED_IN_COMBAT",
+   "confidence": "guess",
+   "comment": "(ped, target ped) -> bool; `if (!IS_PED_IN_COMBAT(ped, target))` precedes TASK_COMBAT_PED(ped, target, ...). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x9A7C26AEB0891C98": {
+   "name": "_GET_CHARACTER_PED_BY_NAME",
+   "confidence": "guess",
+   "comment": "(hash character name: player_jason, player_lucia, other persistent characters) -> ped handle (16 bytes); the one-call form of _GET_CHARACTER_PED(_GET_CHARACTER_BY_NAME(name)). Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0xB0A8F2350D769A2F": {
+   "name": "FORCE_PED_MOTION_STATE",
+   "confidence": "likely",
+   "comment": "RDR2 scripts: same constant arguments as PED::FORCE_PED_MOTION_STATE (0xF28965D04F570DCA); score 3.50, next 1.00, 6 shared constants, e.g. FFF7E7A4, D827C3DB, 9072A713, BD8817DB, 0EC17E58, 31BADE14. Source: rdr2-scripts (SparkIV)."
+  },
+  "0xB74A8687554FAF25": {
+   "name": "_SET_PED_MOOD",
+   "confidence": "guess",
+   "comment": "(ped, struct hash mood: default_scared, default_angry, default_agitated, default_sad, mindset_excited, mindset_relaxed, angry_injured, struct hash, int -1 or ms, int, 4) ; set on mission peds when a scene changes their state (597 calls in 114 scripts). Source: story-script usage round 5 (SparkIV, tools/re/gtavi_script/usage/natusage5.py)."
+  },
+  "0xBF1794B1E83F8039": {
+   "name": "GET_PED_BONE_COORDS",
+   "confidence": "guess",
+   "comment": "skeleton lookup 0x1451410(skel, bone, mat)"
+  },
+  "0xC2AFEF69CD5E1C47": {
+   "name": "_GET_PED_CHARACTER",
+   "confidence": "guess",
+   "comment": "(ped) -> character; almost always _GET_CHARACTER_NAME_HASH(_GET_PED_CHARACTER(PLAYER_PED_ID())) == joaat(\"player_jason\"/\"player_lucia\"). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xC3A8018F37C83A00": {
+   "name": "CREATE_PED",
+   "confidence": "likely",
+   "comment": "needs script ctx (feature_map_4)"
+  },
+  "0xC8A5C85240DA1476": {
+   "name": "SET_RELATIONSHIP_BETWEEN_GROUPS",
+   "confidence": "guess",
+   "comment": "RDR2 scripts: same constant arguments as PED::SET_RELATIONSHIP_BETWEEN_GROUPS (0xBF25EB89375A37AD); score 0.79, next 0.29, 7 shared constants, e.g. 6F0783F5, A448EF1C, 4BAD542C, 7D0B139E, E81676C5, 52F3C299. Source: rdr2-scripts (SparkIV)."
+  },
+  "0xCB597BC119FC3BCE": {
+   "name": "_SET_PED_IDENTITY",
+   "confidence": "guess",
+   "comment": "(ped, struct hash name such as noah, bodybuilder, law, handler, kordell, kenton, enemy) ; set on mission peds next to their relationship group and config flags. Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0xCFF4391AEED220A9": {
+   "name": "_GET_CHARACTER_BY_NAME",
+   "confidence": "guess",
+   "comment": "(hash name: player_lucia, player_jason, linda, donnie, ...) -> character (16 bytes); usually passed to _GET_CHARACTER_PED. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xD86446245C11B5F8": {
+   "name": "IS_PED_IN_VEHICLE",
+   "confidence": "guess",
+   "comment": "(ped, vehicle, bool, bool, bool; mostly 0, 0, 1) -> bool; called with PLAYER_PED_ID() and _GET_VEHICLE_BY_NAME(...). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xE14D40F7F7B2B95D": {
+   "name": "_GET_CHARACTER_NAME_HASH",
+   "confidence": "guess",
+   "comment": "(character) -> name hash; result compared with \"player_jason\" (4,938 times) and \"player_lucia\" (870). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xE2DA35F466854298": {
+   "name": "IS_PED_IN_ANY_VEHICLE",
+   "confidence": "guess",
+   "comment": "(ped, bool, bool, bool; mostly 0, 0, 1) -> bool; same trailing flags as IS_PED_IN_VEHICLE without the vehicle. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xE5D157829F6B52FE": {
+   "name": "GET_VEHICLE_PED_IS_IN",
+   "confidence": "likely",
+   "comment": "live: null while driving with Arg(false); needs comp71 flag 0x20; try Arg(true) or 0x1BAF6545A8D34CFD"
+  },
+  "0xF043FD1068E2C789": {
+   "name": "SET_PED_KEEP_TASK",
+   "confidence": "guess",
+   "comment": "(ped, bool, nearly always 1); called right after a task is given (TASK_USE_SCENARIO_POINT, TASK_START_SCENARIO_IN_PLACE_HASH, ...). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xF6BF758C39719D5A": {
+   "name": "CLONE_PED",
+   "confidence": "likely",
+   "comment": "needs script ctx"
+  },
+  "0xF86A1FE660886B8C": {
+   "name": "SET_PED_COMBAT_ATTRIBUTES",
+   "confidence": "guess",
+   "comment": "(ped, int attribute 0..121, bool) ; set in runs next to SET_PED_CONFIG_FLAG and relationship groups (rel_player_enemy) when mission peds are set up; small attribute numbers (1, 7, 8, 16, 27, 43, 121). Same parameters as RDR2 / GTA V SET_PED_COMBAT_ATTRIBUTES(ped, attributeIndex, enabled). Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0xF8EFA055DB37D109": {
+   "name": "_SET_PED_INTERACTION_PERSONALITY",
+   "confidence": "guess",
+   "comment": "RDR2 scripts: same constant arguments as PED::_SET_PED_INTERACTION_PERSONALITY (0x24C82EF607105FAA); score 0.71, next 0.25, 3 shared constants, e.g. 6AA2F27E, C91D8B07, 1D632BA1. Source: rdr2-scripts (SparkIV)."
+  },
+  "0xFC4BC5C80947D031": {
+   "name": "_SET_PED_HEALTH_CONFIG",
+   "confidence": "likely",
+   "comment": "RDR2 scripts: same constant arguments as PED::_SET_PED_HEALTH_CONFIG (0xF6B82FCE03B43A37); score 3.00, next 0.00, 3 shared constants, e.g. E0FD88FC, FBCC1383, BA6F87E2. Source: rdr2-scripts (SparkIV)."
+  }
+ },
+ "PLAYER": {
+  "0x11826210DD9800F0": {
+   "name": "_IS_PARTNER_ACTIVE",
+   "confidence": "guess",
+   "comment": "() -> bool; scripts do a thing for PLAYER_PED_ID() and, when this is true, the same for _GET_PARTNER_PED() (`X(a, b, PLAYER_PED_ID(), 0); if (this()) X(a, b, _GET_PARTNER_PED(), 0)`), 745 calls in 125 scripts. Source: story-script usage round 4 (SparkIV, tools/re/gtavi_script/usage/natusage4.py)."
+  },
+  "0x11DC91E6D75B42D3": {
+   "name": "SET_MAX_WANTED_LEVEL",
+   "confidence": "confirmed",
+   "comment": "live 2026-11-26"
+  },
+  "0x1D4867B52FB3052E": {
+   "name": "GET_MAX_WANTED_LEVEL",
+   "confidence": "likely",
+   "comment": "returns g_MaxWantedLevel"
+  },
+  "0x26A8372BB81C7A4F": {
+   "name": "PLAYER_ID",
+   "confidence": "guess",
+   "comment": "returns 0 (SP local player index); matches GTA V PLAYER_ID"
+  },
+  "0x2DFE46C8D8A0DAA1": {
+   "name": "GET_PLAYER_PED",
+   "confidence": "confirmed",
+   "comment": "live 2026-11-26: returns the local ped ref"
+  },
+  "0x3CDC5451252F7504": {
+   "name": "SET_PLAYER_INVINCIBLE",
+   "confidence": "confirmed",
+   "comment": "invincibility reason 6 + player comp+16 bit 11; Arg(me).Arg(true); live-confirmed 2026-11-26"
+  },
+  "0x6471F11FF69D8A77": {
+   "name": "PLAYER_PED_ID",
+   "confidence": "confirmed",
+   "comment": "live 2026-11-26"
+  },
+  "0x6BB683FC651CCE47": {
+   "name": "_GET_PLAYER_CHARACTER_NAME_HASH",
+   "confidence": "guess",
+   "comment": "(player, from PLAYER_ID()) -> hash compared with player_jason (596) and player_lucia (128). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x76DA47ADCB9CF589": {
+   "name": "SET_PLAYER_INVINCIBLE_BUT_HAS_REACTIONS",
+   "confidence": "guess",
+   "comment": "reason 7 + bit 6"
+  },
+  "0x88C97E5E37D82C5F": {
+   "name": "SET_PLAYER_WANTED_LEVEL",
+   "confidence": "confirmed",
+   "comment": "live: Arg(ped).Arg(0) clears stars"
+  },
+  "0xAE6600DA1235EB35": {
+   "name": "_SET_PLAYER_WEAPON_GROUP_DAMAGE_MODIFIER",
+   "confidence": "guess",
+   "comment": "RDR2 scripts: same constant arguments as PLAYER::_SET_PLAYER_WEAPON_GROUP_DAMAGE_MODIFIER (0xFC79DCC94D0A5897); score 1.81, next 0.81, 9 shared constants, e.g. D49321D4, A00FC1E4, 33431399, 18D5FA97, BE5B8969, 39D5C192. Source: rdr2-scripts (SparkIV)."
+  },
+  "0xD619914E19AA62DD": {
+   "name": "_GET_PLAYER_CHARACTER_NAME",
+   "confidence": "guess",
+   "comment": "() -> hash; compared with player_jason (68 times) and player_lucia (15), and passed to _GET_CHARACTER_BY_NAME; the name of the protagonist the player controls. Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0xDA47D31E9BE29968": {
+   "name": "_GET_PARTNER_PED",
+   "confidence": "guess",
+   "comment": "() -> ped handle; used like PLAYER_PED_ID() next to it (`!X(PLAYER_PED_ID()) && !X(this())`, task and relationship calls), the other protagonist (Jason / Lucia) is a guess. Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0xDBCDB3C91E3F52B3": {
+   "name": "IS_PLAYER_WANTED_LEVEL_GREATER",
+   "confidence": "likely"
+  },
+  "0xF6740262543ACD06": {
+   "name": "GET_PLAYER_WANTED_LEVEL",
+   "confidence": "likely",
+   "comment": "reads player comp +24316 (same field SET_PLAYER_WANTED_LEVEL writes)"
+  }
+ },
+ "POPULATION": {
+  "0x041DB127F268CA75": {
+   "name": "_ADD_AMBIENT_AVOIDANCE_RESTRICTION",
+   "confidence": "guess",
+   "comment": "RDR2 scripts: same constant arguments as POPULATION::_ADD_AMBIENT_AVOIDANCE_RESTRICTION (0xB56D41A694E42E86); score 1.03, next 0.15, 2 shared constants, e.g. 00040000, F6A70676. Source: rdr2-scripts (SparkIV)."
+  }
+ },
+ "SCRIPT": {
+  "0x0644E68779ADDFB5": {
+   "name": "_ADD_EVENT_CALLBACK",
+   "confidence": "guess",
+   "comment": "same implementation as 0x07951F625AC95F4E"
+  },
+  "0x07951F625AC95F4E": {
+   "name": "_ADD_EVENT_CALLBACK",
+   "confidence": "guess",
+   "comment": "(object source, delegate callback) -> subscription handle"
+  },
+  "0x0C201D841C5F1050": {
+   "name": "_GET_SCENARIO_POINT_BY_NAME",
+   "confidence": "guess",
+   "comment": "(hash name) -> scenario point. Right after case \"scenariopoint\" in object-type switches. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x0EC7D28323E8FF56": {
+   "name": "_IS_POINT_IN_AREA",
+   "confidence": "guess",
+   "comment": "(area, vector3 point) -> bool. Takes _GET_AREA_BY_NAME results or area names (re_yhotel_interior, blp_r_y_hotel_7th_floor) and GET_ENTITY_COORDS(...). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x124CCD5C6D5872F4": {
+   "name": "DOES_VOLUME_EXIST",
+   "confidence": "guess",
+   "comment": "(volume from _GET_VOLUME_BY_NAME) -> bool; guards the use of the volume. RDR2 DOES_VOLUME_EXIST(volume). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x131BB29DFA1DB33C": {
+   "name": "_GET_LIST_BY_NAME",
+   "confidence": "guess",
+   "comment": "(hash name) -> array (has .count, used in foreach and to size new_array<Blip>(X(name).count)); 4,908 calls with mission-specific name hashes. Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0x2C024B662D58A645": {
+   "name": "_GET_AREA_BY_NAME",
+   "confidence": "guess",
+   "comment": "(hash name) -> area id (compared with 0). Called in case \"volume\"; the result goes to _IS_POINT_IN_AREA, which also takes names such as re_yhotel_interior, region_keylento. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x35AC71F2B30D834B": {
+   "name": "_GET_PED_BY_NAME",
+   "confidence": "guess",
+   "comment": "(hash name) -> ped handle. Called right after case \"ped\" in 91 object-type switches (vehicle, prop, perschar use their own lookups); 123,713 calls with mission-specific name hashes. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x3A50DE2EA1CAA9DD": {
+   "name": "_GET_PERSCHAR_PED_BY_NAME",
+   "confidence": "guess",
+   "comment": "(hash name) -> ped handle of a persistent character (perschar). Called in case \"perschar\" of object-type switches; result used like a ped (GET_ENTITY_COORDS). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x43B7B995FD682F72": {
+   "name": "_ADD_EVENT_CALLBACK",
+   "confidence": "guess",
+   "comment": "same implementation as 0x07951F625AC95F4E"
+  },
+  "0x50B831D1E99F53A5": {
+   "name": "_GET_PROP_BY_NAME",
+   "confidence": "guess",
+   "comment": "(hash name) -> prop handle. Right after case \"prop\" in 224 object-type switches. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x530F84B8F3334ACC": {
+   "name": "_GET_LOCATION_POSITION_AND_ROTATION",
+   "confidence": "guess",
+   "comment": "(hash name, hash set such as \"intro\"/\"main\"/\"global\" or _GET_HASH_OF_THREAD(...), out position, out rotation) -> bool; outputs are vectors. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x562C7EF61621054C": {
+   "name": "_DOES_OBJECT_WITH_NAME_EXIST",
+   "confidence": "guess",
+   "comment": "(hash name, int type mask 1024, 0) -> bool; checked before _GET_PED_BY_NAME(name). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x56681708268EE031": {
+   "name": "_GET_VOLUME_BY_NAME",
+   "confidence": "guess",
+   "comment": "(hash name) -> volume id. Called in case \"volume\"; the result goes to _IS_POINT_IN_VOLUME with an entity's coordinates. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x6B56EBD5447CE98C": {
+   "name": "_GET_HASH_OF_THREAD",
+   "confidence": "guess",
+   "comment": "(int thread id) -> hash; takes GET_ID_OF_THIS_THREAD(), the result is used as a location set like \"intro\"/\"global\". Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x6E17E8E6D54EB2D2": {
+   "name": "_CANCEL_DELAYED_CALLBACK",
+   "confidence": "guess",
+   "comment": "(handle*) ; called on a stored _START_DELAYED_CALLBACK handle before it is replaced, and when the handle is > 0. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x6FBAC3921B05138F": {
+   "name": "_GET_SCRIPT_HANDLE_OF_THREAD",
+   "confidence": "guess",
+   "comment": "(int thread id) -> 16-byte handle; always called as X(GET_ID_OF_THIS_THREAD()) and passed on as the owner/source argument of _0xE16D7CEF323886E4 and _0x17B3E5EBDB922FB6 (10,377 calls in 386 scripts). Handler converts the id with one engine call. Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0x7F60561B4C0BEB25": {
+   "name": "_START_DELAYED_CALLBACK",
+   "confidence": "guess",
+   "comment": "(int kind 1/3, delegate, int milliseconds 500-25000, 0) -> handle; the handle is cancelled with _CANCEL_DELAYED_CALLBACK. Handler calls a function next to the game timer. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x9278B505EEAE400F": {
+   "name": "_ADD_EVENT_CALLBACK",
+   "confidence": "guess",
+   "comment": "same implementation as 0x07951F625AC95F4E"
+  },
+  "0x9410969FAAADA3CB": {
+   "name": "GET_ID_OF_THIS_THREAD",
+   "confidence": "guess",
+   "comment": "() -> int; passed to _GET_HASH_OF_THREAD and other per-script natives. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x972F65B47FA3C102": {
+   "name": "_ADD_LOD_EVENT_CALLBACK",
+   "confidence": "guess",
+   "comment": "(event source, delegate) -> handle; used with RegisterLodEvent results"
+  },
+  "0xA2BD4F18E965537B": {
+   "name": "_REQUEST_SCRIPT_SYSTEM",
+   "confidence": "guess",
+   "comment": "(struct hash system: modshop, gasstation, microgames) -> int; called when a script object starts (method m08 with GET_ID_OF_THIS_THREAD), its counterpart _RELEASE_SCRIPT_SYSTEM when it stops (m09). Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0xA64EB6AE4C2C9799": {
+   "name": "_ADD_EVENT_CALLBACK",
+   "confidence": "guess",
+   "comment": "same implementation as 0x07951F625AC95F4E"
+  },
+  "0xA84D8DCE8C50DBB3": {
+   "name": "_GET_LOCATION_BY_NAME",
+   "confidence": "guess",
+   "comment": "(hash name, hash set such as \"intro\"/\"robbery\", out struct) -> bool; the struct holds a vector3 position. Right after case \"location\" in object-type switches. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xAEB48D53CC973E22": {
+   "name": "_IS_ENTITY_IN_AREA",
+   "confidence": "guess",
+   "comment": "(entity, area from _GET_AREA_BY_NAME, 0) -> bool. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xC181F49F6446A4A6": {
+   "name": "_RELEASE_OBJECT_BY_NAME",
+   "confidence": "guess",
+   "comment": "(hash name); takes the same name hashes as _GET_PED_BY_NAME / _GET_VEHICLE_BY_NAME, at the end of a script stage. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xC4B8BF0E06733F78": {
+   "name": "_GET_OBJECT_BY_HASH",
+   "confidence": "guess",
+   "comment": "(uint hash, ?) -> object from a global hash table (murmur fmix32 buckets); scripts cast the result to their service types"
+  },
+  "0xC59D079908F0FFFE": {
+   "name": "_GET_VOLUME_COORDS",
+   "confidence": "guess",
+   "comment": "(volume from _GET_VOLUME_BY_NAME) -> vector3 position. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xCF9EA4775A01F6EF": {
+   "name": "_IS_LOCATION_SET_ACTIVE",
+   "confidence": "guess",
+   "comment": "(hash set such as intro, main, schedule, outro, lockedin, bool) -> bool; the sets are the ones _GET_LOCATION_BY_NAME / _GET_LOCATION_POSITION_AND_ROTATION take. Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0xEB4FCC8E8A932C82": {
+   "name": "_GET_VEHICLE_BY_NAME",
+   "confidence": "guess",
+   "comment": "(hash name) -> vehicle handle. Right after case \"vehicle\" in 175 object-type switches; result used with IS_PED_IN_VEHICLE-like calls and GET_ENTITY_SPEED. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xEB6E2CA502645108": {
+   "name": "_RELEASE_SCRIPT_SYSTEM",
+   "confidence": "guess",
+   "comment": "(struct hash system, e.g. microgames) ; called in the stop method (m09) of the objects that call _REQUEST_SCRIPT_SYSTEM with the same hash in their start method (4,385 calls in 502 scripts). Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0xEF3A3F140DA958AD": {
+   "name": "_IS_POINT_IN_VOLUME",
+   "confidence": "guess",
+   "comment": "(volume, vector3 point) -> bool. Takes _GET_VOLUME_BY_NAME results and GET_ENTITY_COORDS(...). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  }
+ },
+ "STREAMING": {
+  "0x7191C011FD1040FD": {
+   "name": "_ENABLE_OPTIMIZATION_SET",
+   "confidence": "guess",
+   "comment": "(struct hash pack: americasstory000 (232 of 239), americascommon, struct hash set: general_optimization_csc_stu_party_escaperoof, general_optimization_rob_death …, out handle) ; switches on a mission's world optimization set. Source: story-script usage round 4 (SparkIV, tools/re/gtavi_script/usage/natusage4.py)."
+  },
+  "0x8D3BF9249A7145EE": {
+   "name": "HAS_MODEL_LOADED",
+   "confidence": "likely",
+   "comment": "true a few frames after REQUEST_MODEL"
+  },
+  "0x9DB903CF05D701C5": {
+   "name": "REQUEST_MODEL",
+   "confidence": "likely",
+   "comment": "then poll HAS_MODEL_LOADED"
+  },
+  "0xB0584804833510A0": {
+   "name": "_DISABLE_OPTIMIZATION_SET",
+   "confidence": "guess",
+   "comment": "(struct hash pack americasstory000, struct hash set general_optimization_*, handle) ; the counterpart of _ENABLE_OPTIMIZATION_SET with the same arguments, called in the objects' stop method (v8) where the other is in their start method (v6). Source: story-script usage round 5 (SparkIV, tools/re/gtavi_script/usage/natusage5.py)."
+  }
+ },
+ "TASK": {
+  "0x15882A4EC477D569": {
+   "name": "TASK_FOLLOW_NAV_MESH_TO_COORD",
+   "confidence": "guess",
+   "comment": "RDR2 scripts: same constant arguments as TASK::TASK_FOLLOW_NAV_MESH_TO_COORD (0x15D3A79D4E44B913); score 1.25, next 0.50, 2 shared constants, e.g. 00100001, 00440000. Source: rdr2-scripts (SparkIV)."
+  },
+  "0x24E30812CEDC0559": {
+   "name": "TASK_VEHICLE_FOLLOW_WAYPOINT_RECORDING",
+   "confidence": "guess",
+   "comment": "(ped, vehicle, struct hash recording: rob_drive/rob_drive_lucia_route, rob_drive_route_cops, ie_eland/enemyleave_kf, driving style flags 0x00100014 / 0x00104087, …, speeds 2.0 / -1.0, …; 24 slots) ; sends a driver along a recorded route. Like GTA V TASK_VEHICLE_FOLLOW_WAYPOINT_RECORDING(ped, vehicle, recording, drivingStyle, …). Source: story-script usage round 5 (SparkIV, tools/re/gtavi_script/usage/natusage5.py)."
+  },
+  "0x26F275C4A545C679": {
+   "name": "TASK_PERFORM_SEQUENCE",
+   "confidence": "likely",
+   "comment": "(ped, int sequence); right after CLOSE_SEQUENCE_TASK, before CLEAR_SEQUENCE_TASK. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x3020D780C1CFFDD7": {
+   "name": "TASK_ENTER_VEHICLE",
+   "confidence": "likely",
+   "comment": "task type 50; NPC walks to the car"
+  },
+  "0x45C3A922203A309E": {
+   "name": "TASK_WARP_PED_INTO_VEHICLE",
+   "confidence": "likely",
+   "comment": "live: ran, player not moved (task queue loses to player control); use SET_PED_INTO_VEHICLE 0xEE3A097B6582F6EB"
+  },
+  "0x4D84A86D611049D1": {
+   "name": "REQUEST_WAYPOINT_RECORDING",
+   "confidence": "guess",
+   "comment": "(struct hash route such as com_kbos_colat/com_kbos_colat_pat1, css_surco/css_surco_tour); `if (!GET_IS_WAYPOINT_RECORDING_LOADED(r)) { REQUEST_WAYPOINT_RECORDING(r); return 0; }`. GTA V names. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x5D642A687E7D4A9E": {
+   "name": "TASK_COMBAT_HATED_TARGETS_IN_AREA",
+   "confidence": "guess",
+   "comment": "(ped, vector3 centre, float radius such as 100.0, -1, int flags, int, hash combat style such as law/aggressive, float -1.0). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x5E3DA23700E474B5": {
+   "name": "REMOVE_WAYPOINT_RECORDING",
+   "confidence": "guess",
+   "comment": "(struct hash route); the same route names as REQUEST_WAYPOINT_RECORDING, at the end of a scene. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x5FF9C3A234B17417": {
+   "name": "GET_IS_WAYPOINT_RECORDING_LOADED",
+   "confidence": "guess",
+   "comment": "(struct hash route) -> bool; see REQUEST_WAYPOINT_RECORDING. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x619C9F34C618D436": {
+   "name": "CLOSE_SEQUENCE_TASK",
+   "confidence": "likely",
+   "comment": "(int sequence); between OPEN_SEQUENCE_TASK and TASK_PERFORM_SEQUENCE. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x63B77273C7BEBDD1": {
+   "name": "CLEAR_SEQUENCE_TASK",
+   "confidence": "likely",
+   "comment": "(int* sequence); after TASK_PERFORM_SEQUENCE, or before a sequence is opened again. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x79CD772A880E4147": {
+   "name": "GET_SCRIPT_TASK_STATUS",
+   "confidence": "guess",
+   "comment": "(ped, int task id, 0) -> int status, compared with 1, 8 and 10. Like RDR2 GET_SCRIPT_TASK_STATUS(ped, taskHash, p2), but GTA VI passes a small task number and p2 = 0. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x9202831602BAE8A5": {
+   "name": "TASK_COMBAT_PED",
+   "confidence": "guess",
+   "comment": "(ped, target ped such as PLAYER_PED_ID(), int 5/8, int flags) ; mission peds are sent at the player. Same parameter shape as GTA V TASK_COMBAT_PED(ped, targetPed, p2, p3); a guess. Source: story-script usage round 3 (SparkIV, tools/re/gtavi_script/usage/natusage3.py)."
+  },
+  "0xB4957DE3332519CD": {
+   "name": "TASK_USE_SCENARIO_POINT",
+   "confidence": "guess",
+   "comment": "(ped, scenario point from _GET_SCENARIO_POINT_BY_NAME, conditional anim, ints/floats...) - 11 parameters after the ped, like RDR2 TASK_USE_SCENARIO_POINT. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xB92F63573DF1AF55": {
+   "name": "TASK_ENTER_VEHICLE",
+   "confidence": "likely",
+   "comment": "(ped, vehicle, int timeout such as 20000 or -1, int seat -1.., float speed 1.0/2.0, int flags 1/513/1025). Same parameters and typical values as RDR2/GTA V TASK_ENTER_VEHICLE(ped, vehicle, timeout, seat, speed, flag, p6). Note: natives.json also names 0x3020D780C1CFFDD7 TASK_ENTER_VEHICLE (likely, live test 'task type 50'); that one has 4 argument slots and 2 calls in one story script, this one 1,183 calls in 214. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xBE24A75E6B48BA31": {
+   "name": "CREATE_SCENARIO_POINT_HASH",
+   "confidence": "guess",
+   "comment": "RDR2 scripts: same constant arguments as TASK::CREATE_SCENARIO_POINT_HASH (0x94B745CE41DB58A1); score 2.00, next 0.00, 2 shared constants, e.g. AF494357, 8523D583. Source: rdr2-scripts (SparkIV)."
+  },
+  "0xCB50C32EB2E09E03": {
+   "name": "TASK_START_SCENARIO_AT_POSITION",
+   "confidence": "guess",
+   "comment": "(ped, hash scenario: stand_armscrossed, stand_cellphone, stand_wait, kneel_inspect, lean_wall_back_cellphone, vector3 position, float heading, int duration ms or -1, bool, bool, …) ; like GTA V TASK_START_SCENARIO_AT_POSITION(ped, scenarioName, x, y, z, heading, duration, sittingScenario, teleport). Source: story-script usage round 4 (SparkIV, tools/re/gtavi_script/usage/natusage4.py)."
+  },
+  "0xD9461ED4177AB5BC": {
+   "name": "OPEN_SEQUENCE_TASK",
+   "confidence": "likely",
+   "comment": "(int* sequence); followed by task natives whose ped argument is empty, then CLOSE_SEQUENCE_TASK, TASK_PERFORM_SEQUENCE(ped, sequence) and CLEAR_SEQUENCE_TASK(&sequence) - the GTA V / RDR2 task-sequence pattern with the same parameter shapes. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xEDD6EAB0ADB4ABC9": {
+   "name": "TASK_START_SCENARIO_IN_PLACE_HASH",
+   "confidence": "likely",
+   "comment": "(ped, hash scenario such as stand_cellphone, stand_armscrossed, stand_smoke, dps_stand, int duration 0/-1, 1, struct hash conditional, float -1.0, 0). Same seven parameters and typical values as RDR2 TASK_START_SCENARIO_IN_PLACE_HASH(ped, scenarioHash, duration, playEnterAnim, conditionalHash, heading, p6). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xEEACAC53A52DC2BF": {
+   "name": "TASK_LOOK_AT_ENTITY",
+   "confidence": "guess",
+   "comment": "(ped, entity, int duration ms or -1, float..., mostly -1.0); durations 3000-20000. Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xF8453B7B0E991B7B": {
+   "name": "TASK_COMBAT_PED",
+   "confidence": "guess",
+   "comment": "(ped, target ped, int flags, int, -1, hash combat style such as aggressive, law, gangcompounddefault). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  }
+ },
+ "VEHICLE": {
+  "0x011502588BA7C4E6": {
+   "name": "GET_PED_IN_VEHICLE_SEAT",
+   "confidence": "likely",
+   "comment": "Arg(veh).Arg(-1) = you when driving"
+  },
+  "0x18E48FD30685E9FA": {
+   "name": "GET_DISPLAY_NAME_FROM_VEHICLE_MODEL",
+   "confidence": "guess",
+   "comment": "returns archetype +288 label hash"
+  },
+  "0x2A3EF9B7C56C783A": {
+   "name": "IS_RECIPE_AVAILABLE_FOR_VEHICLE",
+   "confidence": "likely",
+   "comment": "looks hash up in the car's look-set list (comp30+0x2E0 -> DB DCECDD8 -> 0x55EA450); use as filter before ADD"
+  },
+  "0x3465D18749B305EB": {
+   "name": "SET_VEHICLE_ENGINE_ON",
+   "confidence": "confirmed",
+   "comment": "engine 0x27FB7C0(veh,b,b,b,-1.0f) checks the driver then starts/stops; Arg(veh).Arg(false).Arg(true).Arg(true) kills the engine; live-confirmed: engine on works"
+  },
+  "0x562E51A9867EED7D": {
+   "name": "SET_VEHICLE_FIXED",
+   "confidence": "confirmed",
+   "comment": "damage a car, call: bodywork repaired (Vehicle_Fix 0x80FEF80); live-confirmed 2026-11-26"
+  },
+  "0xADABD80B915ED8C2": {
+   "name": "SET_VEHICLE_EXTRA",
+   "confidence": "likely",
+   "comment": "toggle extra 0 on a taxi / police car"
+  },
+  "0xB24186B0315E971B": {
+   "name": "IS_VEHICLE_SEAT_FREE",
+   "confidence": "likely",
+   "comment": "empty car seat -1 -> true (check polarity live)"
+  },
+  "0xEE3A097B6582F6EB": {
+   "name": "SET_PED_INTO_VEHICLE",
+   "confidence": "confirmed",
+   "comment": "immediate seat request (prio 255), seat must be empty; Arg(me).Arg(car).Arg(-1); live-confirmed 2026-11-26"
+  },
+  "0xF09D8C864792D64E": {
+   "name": "IS_VEHICLE_DRIVEABLE",
+   "confidence": "guess",
+   "comment": "(vehicle, bool, bool; mostly 0, 0) -> bool; checked before IS_PED_IN_VEHICLE on the same vehicle. Same parameters as GTA V / RDR2 IS_VEHICLE_DRIVEABLE(vehicle, isOnFireCheck, p2). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  }
+ },
+ "WEAPON": {
+  "0x465FE2ABC5781BB4": {
+   "name": "GET_CURRENT_PED_WEAPON",
+   "confidence": "guess",
+   "comment": "(ped, out weapon hash, 0, 0) -> bool; the result is compared with weapon hashes. RDR2 GET_CURRENT_PED_WEAPON(ped, Hash*, p2, attachPoint, p4). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0x7477751D7B7C1671": {
+   "name": "GET_BEST_PED_WEAPON",
+   "confidence": "guess",
+   "comment": "(ped, 0, 1) -> weapon; passed to SET_CURRENT_PED_WEAPON. RDR2 GET_BEST_PED_WEAPON(ped, p1, p2). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xAB6883F352096D4D": {
+   "name": "SET_CURRENT_PED_WEAPON",
+   "confidence": "guess",
+   "comment": "(ped, weapon such as weaponspec_pistol_polymer_default or GET_BEST_PED_WEAPON(ped, 0, 1), bool, ..., int 4). Source: story-script usage (SparkIV, tools/re/gtavi_script/usage)."
+  },
+  "0xEE189281A02E1E0F": {
+   "name": "GET_PED_AMMO_BY_TYPE",
+   "confidence": "guess",
+   "comment": "RDR2 scripts: same constant arguments as WEAPON::GET_PED_AMMO_BY_TYPE (0x39D22031557946C1); score 1.08, next 0.42, 4 shared constants, e.g. 743D4F54, 0D05319F, 90083D3B, 64356159. Source: rdr2-scripts (SparkIV)."
+  }
+ },
+ "WORLD": {
+  "0x04D21127C5AD3A60": {
+   "name": "SET_CLOCK_TIME",
+   "confidence": "confirmed",
+   "comment": "Arg(12).Arg(0).Arg(0).Arg(0) = noon; live-confirmed 2026-11-26"
+  },
+  "0x09D5557CAEFDE2C9": {
+   "name": "GET_NEXT_WEATHER_TYPE_HASH_NAME",
+   "confidence": "likely"
+  },
+  "0x27D3446F29D227B9": {
+   "name": "IS_EXPLOSION_IN_SPHERE",
+   "confidence": "likely"
+  },
+  "0x3ABB7F5A20D02869": {
+   "name": "GET_CLOCK_DAY_OF_MONTH",
+   "confidence": "likely"
+  },
+  "0x3D4E6E6637D30DF7": {
+   "name": "GET_CLOCK_HOURS",
+   "confidence": "likely",
+   "comment": "compare with the HUD clock"
+  },
+  "0x4358CD16B414BD51": {
+   "name": "GET_PREV_WEATHER_TYPE_HASH_NAME",
+   "confidence": "likely"
+  },
+  "0x47DC2440B1E9DDCE": {
+   "name": "GET_CLOCK_MINUTES",
+   "confidence": "likely"
+  },
+  "0x73B5B7451EC9235D": {
+   "name": "GET_CLOCK_YEAR",
+   "confidence": "likely"
+  },
+  "0x804CFF89B22FD2B3": {
+   "name": "GET_CLOCK_DAY_OF_WEEK",
+   "confidence": "likely"
+  },
+  "0x86154E53D2BB1703": {
+   "name": "GET_CLOCK_MONTH",
+   "confidence": "likely"
+  },
+  "0x9AFE13AD1B3472ED": {
+   "name": "GET_MILLISECONDS_PER_GAME_MINUTE",
+   "confidence": "confirmed",
+   "comment": "live-confirmed 2026-11-26"
+  },
+  "0x9B2B2FE927B56E85": {
+   "name": "ADD_OWNED_EXPLOSION",
+   "confidence": "confirmed",
+   "comment": "explosion 5 m in front of the player; live-confirmed: explosion spawns (needs correct coords)"
+  },
+  "0x9D4A0F7F49EFE541": {
+   "name": "GET_CLOCK_SECONDS",
+   "confidence": "likely"
+  },
+  "0xA9D6BE1DFD52CF6D": {
+   "name": "SET_CLOCK_DATE",
+   "confidence": "confirmed",
+   "comment": "live: changed the in-game date (visible effect)"
+  },
+  "0xB7253097FB1124C7": {
+   "name": "SET_MILLISECONDS_PER_GAME_MINUTE",
+   "confidence": "confirmed",
+   "comment": "0x7FFFFFFF ~ pause clock; live-confirmed 2026-11-26"
+  },
+  "0xCBD0EB0DF539864D": {
+   "name": "GET_CURR_WEATHER_STATE",
+   "confidence": "likely"
+  },
+  "0xEC5DA52C7C6E45BC": {
+   "name": "IS_EXPLOSION_IN_AREA",
+   "confidence": "likely"
+  }
+ }
+}

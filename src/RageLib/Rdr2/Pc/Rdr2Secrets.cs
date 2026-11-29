@@ -199,6 +199,65 @@ namespace RageLib.Rdr2.Pc
     private static int TagForIndex(int i) => i switch { 163 => 0xC0, 164 => 0xC5, 165 => 0xC6, _ => i };
 
     /// <summary>
+    /// Number of keys every setup must find: tags 0x00..0xA2. The last three (0xC0, 0xC5, 0xC6) are extras, as in
+    /// librdr3: an archive that uses one needs it, but the setup also succeeds without them.
+    /// </summary>
+    public const int BaseKeyCount = 163;
+
+    /// <summary>The tags of the extra keys (see <see cref="BaseKeyCount"/>); 0xC6 is the script archives' key.</summary>
+    public static readonly int[] ExtraKeyTags = { 0xC0, 0xC5, 0xC6 };
+
+    /// <summary>
+    /// Files every key under the tag its own fingerprint names. Caches written before 2026-11-28 have the 0xC5 key
+    /// under 0xC0 and the 0xC6 key under 0xC5: the fingerprint list lacked the 0xC0 entry, so the last two were
+    /// shifted by one. A key with no known fingerprint keeps its tag if no known key took it.
+    /// </summary>
+    private static Dictionary<int, ulong[]> RetagByFingerprint(Dictionary<int, ulong[]> keys)
+    {
+      var ids = LoadIds("Rdr2KeyIds.txt");
+      var tagOf = new Dictionary<Fp, int>();
+      for (int i = 0; i < ids.Length; i++) tagOf[DecodeId(ids[i])] = TagForIndex(i);
+      var result = new Dictionary<int, ulong[]>(keys.Count);
+      var unknown = new List<(int tag, ulong[] words)>();
+      foreach (var (tag, words) in keys)
+      {
+        var bytes = new byte[words.Length * 8];
+        for (int k = 0; k < words.Length; k++) BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(k * 8), words[k]);
+        if (tagOf.TryGetValue(Fingerprint(bytes), out int real)) result[real] = words;
+        else unknown.Add((tag, words));
+      }
+      foreach (var (tag, words) in unknown) result.TryAdd(tag, words);
+      return result;
+    }
+
+    /// <summary>The extra key tags (<see cref="ExtraKeyTags"/>) these secrets lack.</summary>
+    public IEnumerable<int> MissingExtraKeys()
+    {
+      foreach (var tag in ExtraKeyTags) if (!_keys.ContainsKey(tag)) yield return tag;
+    }
+
+    /// <summary>These secrets plus the keys found in <paramref name="data"/> (RDR2.exe holds the 0xC0 key in plain
+    /// form) for tags they lack; themselves if none was found.</summary>
+    public Rdr2Secrets WithKeysFrom(byte[] data)
+    {
+      if (data == null) return this;
+      var found = FindKeys(data);
+      var keys = new Dictionary<int, ulong[]>(_keys);
+      foreach (var (tag, words) in found) keys.TryAdd(tag, words);
+      return keys.Count == _keys.Count ? this : new Rdr2Secrets(Cipher, keys, _iv, _context);
+    }
+
+    /// <summary>These secrets plus the keys of <paramref name="other"/> for tags they lack (a new setup that did
+    /// not find an extra key keeps the one an earlier setup found).</summary>
+    public Rdr2Secrets WithMissingKeysFrom(Rdr2Secrets other)
+    {
+      if (other == null) return this;
+      var keys = new Dictionary<int, ulong[]>(_keys);
+      foreach (var (tag, words) in other._keys) keys.TryAdd(tag, words);
+      return new Rdr2Secrets(Cipher, keys, _iv, _context);
+    }
+
+    /// <summary>
     /// Scans an arbitrary buffer (the executable, or a region of the running game's memory) for the per-archive
     /// keys, returning them indexed by TOC tag. Only the content that hashes to a known key fingerprint is kept,
     /// so a scan of unrelated memory simply yields nothing.
@@ -330,13 +389,40 @@ namespace RageLib.Rdr2.Pc
       /// <summary>The longest secret; buffers read piece by piece must overlap by this much less one byte.</summary>
       public int MaxSecretLength { get; }
 
-      /// <summary>Number of the 165 per-archive keys found so far.</summary>
+      /// <summary>Number of the 166 per-archive keys found so far.</summary>
       public int KeysFound
       {
         get { lock (_store) { int n = 0; foreach (var fp in _keyFps) if (_store.ContainsKey(fp)) n++; return n; } }
       }
 
       public int KeyTotal => _keyFps.Count;
+
+      /// <summary>Number of the <see cref="BaseKeyCount"/> keys every setup needs found so far.</summary>
+      public int BaseKeysFound
+      {
+        get
+        {
+          lock (_store)
+          {
+            int n = 0;
+            for (int i = 0; i < BaseKeyCount && i < _keyIds.Length; i++) if (_store.ContainsKey(DecodeId(_keyIds[i]))) n++;
+            return n;
+          }
+        }
+      }
+
+      /// <summary>The extra key tags not found (yet).</summary>
+      public List<int> MissingExtraTags
+      {
+        get
+        {
+          var missing = new List<int>();
+          lock (_store)
+            for (int i = BaseKeyCount; i < _keyIds.Length; i++)
+              if (!_store.ContainsKey(DecodeId(_keyIds[i]))) missing.Add(TagForIndex(i));
+          return missing;
+        }
+      }
 
       /// <summary>Whether all cipher tables and the IV were found.</summary>
       public bool CipherFound
@@ -346,7 +432,7 @@ namespace RageLib.Rdr2.Pc
 
       public bool Complete { get { lock (_store) return _wanted.Count == 0; } }
 
-      /// <summary>Whether all 165 keys were found (the cipher tables may still be missing).</summary>
+      /// <summary>Whether all 166 keys were found (the cipher tables may still be missing).</summary>
       public bool KeysComplete => KeysFound == KeyTotal;
 
       /// <summary>
@@ -493,7 +579,7 @@ namespace RageLib.Rdr2.Pc
         for (int k = 0; k < KeyWords; k++) words[k] = r.ReadUInt64();
         keys[tag] = words;
       }
-      return keys;
+      return RetagByFingerprint(keys);
     }
 
     /// <summary>Writes the recovered per-archive keys to a local cache file (never shipped; lives on the user's disk).</summary>

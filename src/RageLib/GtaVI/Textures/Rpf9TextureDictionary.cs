@@ -177,6 +177,11 @@ namespace RageLib.GtaVI.Textures
 
     private static IReadOnlyList<Rpf9Texture> Parse(ReadOnlySpan<byte> system, int graphicsLength)
     {
+      // An empty dictionary (textures.rpf\textures\level_design.rpf\level_design.ztd and 8 more: 0x60 bytes, no
+      // graphics section, both counts 0)
+      if (graphicsLength == 0 && system.Length >= 0x40 && system.Length <= 0x100 &&
+          U16(system, 0x28) == 0 && U16(system, 0x38) == 0 && U16(system, 0x3A) == 0)
+        return Array.Empty<Rpf9Texture>();
       if (system.Length > MaxSystemBytes || graphicsLength > MaxGraphicsBytes || graphicsLength < 0 || !LooksLikeDictionary(system))
         throw new InvalidDataException("Not a supported texture dictionary.");
       int count = U16(system, 0x38);
@@ -218,7 +223,8 @@ namespace RageLib.GtaVI.Textures
         if (width is < 1 or > 16384 || height is < 1 or > 16384 || depth is < 1 or > 2048 ||
             dimension is < 1 or > 3 || (dimension == 2 && depth % 6 != 0) ||
             system[t + 0x40] != 5 || U16(system, t + 0x0C) != eb ||
-            U64(system, t + 0x28) != 0x50000000UL + (ulong)t + 0x50)
+            // the inner pointer is to t + 0x50 in the Xbox build, t + 0x60 in the PS5 build (its texture is 16 bytes longer)
+            U64(system, t + 0x28) is var inner && inner != 0x50000000UL + (ulong)t + 0x50 && inner != 0x50000000UL + (ulong)t + 0x60)
           throw new InvalidDataException("Unsupported texture descriptor.");
         ulong gfxPointer = U64(system, t + 0x18);
         if (gfxPointer < 0x60000000UL || gfxPointer - 0x60000000UL > int.MaxValue)

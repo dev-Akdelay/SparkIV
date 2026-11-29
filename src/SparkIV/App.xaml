@@ -26,6 +26,19 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
 
+            <!-- Names that are not confirmed, when Settings → Names asks to mark them (see Services/NameMarks.cs) -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="UncertainNameBrush" Color="#E5B83A" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="UncertainNameBrush" Color="#9A6700" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="UncertainNameBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
             <!-- Clickable column headers above a list (file list, audio tracks) -->
             <Style x:Key="ColumnHeaderStyle" TargetType="Button">
                 <Setter Property="Background" Value="Transparent" />

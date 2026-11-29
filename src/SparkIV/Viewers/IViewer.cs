@@ -103,20 +103,34 @@ namespace SparkIV.WinUI.Viewers
       {
         ByExtension[ext] = text;
       }
+      // GTA VI's audio metadata name tables (zero-separated names), shown as text with one name per line.
+      ByExtension[".nametable"] = new NameTableViewer();
+      // GTA VI's audio metadata chunks (config\*.dat<version>.rel): objects, names and bytes.
+      ByExtension[".rel"] = new RelViewer();
       var xml = new XmlViewer();
       ByExtension[".xml"] = xml;
       // Red Dead Redemption 2's .meta files are XML text.
       ByExtension[".meta"] = xml;
       ByExtension[".sco"] = new ScriptViewer();
+      // GTA VI's compiled scripts (bytecode decoded with constants from the game executable).
+      var gtaviScripts = new GtaVIScriptViewer();
+      ByExtension[".zscript"] = gtaviScripts;
+      ByExtension[".pscript"] = gtaviScripts;  // the PS5 build's (same bytecode; natives called by its own addresses)
       // Audio banks of every game: GTA IV's .ivaud, GTA VI's .awc (members whose first bytes are "ADAT").
       var audio = new AudioViewer();
       ByExtension[".ivaud"] = audio;
       ByExtension[".awc"] = audio;
-      // Texture dictionaries of every game: GTA IV's .wtd, GTA VI's .ztd.
+      // Texture dictionaries of every game: GTA IV's .wtd, GTA VI's .ztd (Xbox Series) and .ptd (PlayStation 5).
       var textures = new TextureViewer();
       ByExtension[".wtd"] = textures;
       ByExtension[".ztd"] = textures;
+      ByExtension[".ptd"] = textures;
       ByExtension[".dds"] = textures;  // also the textures of GTA VI's texture pools (.ttpf)
+      // Text tables of every game: GTA IV's .gxt (common\text), GTA VI's .zldbmt (data\lang\<language>_final.rpf).
+      var texts = new TextTableViewer();
+      ByExtension[".gxt"] = texts;
+      ByExtension[".zldbmt"] = texts;
+      ByExtension[".pldbmt"] = texts;
       // GTA VI's shader databases (members whose first bytes are "SGD5", in shaders.rpf).
       ByExtension[".sgd5"] = new ShaderDatabaseViewer();
       ByExtension[".whm"] = new WebPageViewer();
@@ -128,6 +142,12 @@ namespace SparkIV.WinUI.Viewers
       foreach (var ext in new[] { ".wdr", ".wdd", ".wft" })
       {
         ByExtension[ext] = models;
+      }
+      // GTA VI: drawables, drawable dictionaries, fragments (Xbox Series .z…, PlayStation 5 .p…)
+      var gtaviModels = new GtaVIModelViewer();
+      foreach (var ext in new[] { ".zdr", ".zdd", ".zft", ".pdr", ".pdd", ".pft" })
+      {
+        ByExtension[ext] = gtaviModels;
       }
     }
 

@@ -62,6 +62,22 @@ namespace RageLib.FileSystem
     /// nested one opened in place).</summary>
     public string ArchivePath => _path;
 
+    /// <summary>The GTA VI executable the archives opened so far were read with
+    /// (its folder is the game's), or null if none was opened yet.</summary>
+    public static string LoadedExecutable
+    {
+      get { lock (CipherLock) return _cipherExe; }
+    }
+
+    /// <summary>Whether the archives are read with the PlayStation 5 build's eboot.bin.</summary>
+    public static bool IsPlayStation5
+    {
+      get { lock (CipherLock) return _cipherExe != null && Path.GetFileName(_cipherExe).Equals(Ps5ExecutableName, StringComparison.OrdinalIgnoreCase); }
+    }
+
+    /// <summary>The platform letter of the resource extensions of the build being read (".ztd" / ".ptd").</summary>
+    public static char PlatformLetter => IsPlayStation5 ? Rpf9Extensions.PlayStation5 : Rpf9Extensions.XboxSeries;
+
     public override bool SupportsRebuild => false;
     public override bool HasDirectoryStructure => true;
 
@@ -140,7 +156,7 @@ namespace RageLib.FileSystem
       Rpf9Cipher cipher;
       lock (CipherLock) cipher = _cipher;
       if (cipher == null)
-        throw new FileNotFoundException($"The GTA VI executable ({ExecutableName}) is needed to read RPF9 archives.");
+        throw new FileNotFoundException($"The GTA VI executable ({ExecutableName} or {Ps5ExecutableName}) is needed to read RPF9 archives.");
       cipher.DecodeToc(header, toc);
       return Rpf9Toc.Parse(toc, size, archiveSize);
     }
@@ -159,7 +175,7 @@ namespace RageLib.FileSystem
         // them; they reuse the cipher already loaded for the parent.
         if (_cipher == null)
           throw new FileNotFoundException(
-            $"The GTA VI executable ({ExecutableName}) was not found next to the archive. " +
+            $"The GTA VI executable ({ExecutableName}, or {Ps5ExecutableName} for the PlayStation 5 build) was not found next to the archive. " +
             "RPF9 archives need it to read their index; SparkIV ships no keys.");
         return _cipher;
       }
@@ -173,11 +189,28 @@ namespace RageLib.FileSystem
       string dirOfArchive = Path.GetDirectoryName(Path.GetFullPath(archivePath));
       for (var dir = dirOfArchive == null ? null : new DirectoryInfo(dirOfArchive); dir != null; dir = dir.Parent)
       {
-        string candidate = Path.Combine(dir.FullName, ExecutableName);
-        if (System.IO.File.Exists(candidate))
+        string candidate = GameExecutable(dir.FullName);
+        if (candidate != null)
           return candidate;
       }
       return null;
+    }
+
+    /// <summary>The PlayStation 5 build's executable (a decrypted SELF; the cipher data is read from it the same way).</summary>
+    public const string Ps5ExecutableName = "eboot.bin";
+
+    /// <summary>
+    /// The GTA VI executable in <paramref name="folder"/>: game_scarlett_master.exe (Xbox Series) or eboot.bin
+    /// (PlayStation 5). Null if none. Another game's eboot.bin is not checked for here: it lacks the cipher data,
+    /// so reading the keys from it fails anyway (Rpf9Secrets checks the fingerprints).
+    /// </summary>
+    public static string GameExecutable(string folder)
+    {
+      if (string.IsNullOrEmpty(folder)) return null;
+      string xbox = Path.Combine(folder, ExecutableName);
+      if (System.IO.File.Exists(xbox)) return xbox;
+      string ps5 = Path.Combine(folder, Ps5ExecutableName);
+      return System.IO.File.Exists(ps5) ? ps5 : null;
     }
 
     // ── names ────────────────────────────────────────────────────────────
@@ -197,28 +230,53 @@ namespace RageLib.FileSystem
         string gameDir = Path.GetDirectoryName(exe);
         // A ground-truth name list (file_list.tsv), if the user placed one; its
         // length is folded into the cache key so updating it rebuilds the cache.
-        string nameList = FindNameList(gameDir);
+        // the name list shipped with SparkIV: GTA6-StringsDatabase (OpenVI-CE team, used with permission
+        // from i64_re) plus names resolved by SparkIV contributors. It names almost every member, so with it
+        // SparkIV neither searches the game's files for names (minutes) nor reads a user's file_list.tsv
+        // (already part of it) unless SPARKIV_NAMELIST asks for one.
+        string shippedList = Path.Combine(AppContext.BaseDirectory, "Data", "GTAVI.names.tsv.br");
+        if (!System.IO.File.Exists(shippedList)) shippedList = null;
+        string nameList = shippedList == null || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SPARKIV_NAMELIST"))
+          ? FindNameList(gameDir) : null;
         long listLen = nameList != null ? new FileInfo(nameList).Length : 0;
+        if (shippedList != null) listLen ^= new FileInfo(shippedList).Length << 40;
+        // optional extra names ("hash, path"), e.g. names resolved later from game data
+        string extraList = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SparkIV", "file_names_extra.tsv");
+        if (System.IO.File.Exists(extraList)) listLen ^= new FileInfo(extraList).Length << 20;
+        else extraList = null;
         string cache = Path.Combine(
           Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SparkIV",
-          $"rpf9-names-v6-{info.Length:x}-{info.LastWriteTimeUtc.Ticks:x}-{listLen:x}.tsv");
+          $"rpf9-names-v7-{info.Length:x}-{info.LastWriteTimeUtc.Ticks:x}-{listLen:x}.tsv");
         _namesCache = cache;
         if (!Rpf9NameDictionary.Load(cache))
         {
-          Rpf9NameDictionary.AddFile(exe);
-          foreach (string archive in System.IO.Directory.GetFiles(gameDir, "*.rpf"))
+          if (shippedList == null)
           {
-            try
+            Rpf9NameDictionary.AddFile(exe);
+            foreach (string archive in System.IO.Directory.GetFiles(gameDir, "*.rpf"))
             {
-              using var fs = System.IO.File.OpenRead(archive);
-              HarvestText(fs, ReadEntries(fs, 0, fs.Length), 0, 0);
+              try
+              {
+                using var fs = System.IO.File.OpenRead(archive);
+                HarvestText(fs, ReadEntries(fs, 0, fs.Length), 0, 0);
+              }
+              catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or EndOfStreamException) { }
             }
-            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or EndOfStreamException) { }
           }
           // Ground-truth names (if present) override the harvested guesses.
+          if (shippedList != null)
+          {
+            try { Rpf9NameDictionary.LoadNameList(shippedList); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+          }
           if (nameList != null)
           {
             try { Rpf9NameDictionary.LoadNameList(nameList); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+          }
+          if (extraList != null)
+          {
+            try { Rpf9NameDictionary.LoadNameList(extraList); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
           }
           SaveNames();
@@ -358,6 +416,12 @@ namespace RageLib.FileSystem
       {
         Rpf9Entry e = entries[i];
         Sniff sniff = SniffMember(fs, e);
+        // The path hash leaves out the extension, so the name lists can only guess it (and two members, a nested
+        // archive and its metadata, can share a path: navmeshes_swaps.rpf on the Xbox, navmeshes_swaps.pmt on the
+        // PS5). A plain member's type code (255 = none, as for .awc or .xml) names the real type.
+        if (!e.IsResource && !sniff.Confident && e.ExtensionCode != 255 &&
+            Rpf9Extensions.Name(e.ExtensionCode, PlatformLetter) is string typeExtension)
+          sniff = new Sniff(typeExtension, sniff.Kind, true);
 
         Directory parent;
         string leaf;
@@ -388,13 +452,16 @@ namespace RageLib.FileSystem
           Offset = e.Offset,
           Codec = sniff.Kind,
           Detail = $"@0x{e.Offset:X} · {sniff.Kind} · {FriendlyBytes(e.StoredSize)}",
+          NameConfidence = named[i] is Rpf9Name st && st.Status == 'l' ? RageLib.Common.NameConfidence.Likely : RageLib.Common.NameConfidence.Sure,
           DetailLong = (named[i] is Rpf9Name nm
-                         ? $"path {nm.Path}{(nm.ExtensionHint ?? "")} (recovered from the path hash) · "
+                         ? $"path {nm.Path}{(nm.ExtensionHint ?? "")} (name {nm.StatusText}: {nm.StatusReason}) · "
                          : $"name not recovered: 64-bit path hash {e.NameHash:X16} (RPF9 stores no plain names) · ")
                      + $"offset 0x{e.Offset:X} · {sniff.Kind} · "
                      + $"{e.StoredSize:N0} bytes stored · {e.UncompressedSize:N0} bytes decoded"
                      + (e.IsEncrypted ? " · encrypted" : "")
-                     + (e.IsResource ? " · resource" : ""),
+                     + (e.IsResource ? " · resource" : "")
+                     + $" · type code {e.ExtensionCode}"
+                     + (Rpf9Extensions.Name(e.ExtensionCode, PlatformLetter) is string typeExt ? $" ({typeExt})" : ""),
           ParentDirectory = parent,
         };
         parent.AddObject(file);
@@ -434,12 +501,32 @@ namespace RageLib.FileSystem
     /// source string carried, else the one the content identifies.</summary>
     private static string WithExtension(string leaf, string hint, Sniff sniff)
     {
+      // ".bin" in a name list is a guess for a member whose type it did not know; without a type code or content
+      // that says more, the member is shown without an extension rather than with a made-up one
+      if (hint != null && hint.Equals(".bin", StringComparison.OrdinalIgnoreCase) && !sniff.Confident && !HasRealExtension(leaf))
+        hint = null;
+      // the hashed name already carries the extension the content proves (".awc" of an audio bank): a hint such as
+      // ".bin" (a name list's guess for a member it could not name) must not be added to it
+      if (sniff.Confident && leaf.EndsWith(sniff.Extension, StringComparison.OrdinalIgnoreCase))
+        return leaf;
+      if (hint != null && hint.Equals(".bin", StringComparison.OrdinalIgnoreCase) && HasRealExtension(leaf))
+        return leaf;
       if (sniff.Confident && !leaf.EndsWith(sniff.Extension, StringComparison.OrdinalIgnoreCase))
         return hint != null && hint.Equals(sniff.Extension, StringComparison.OrdinalIgnoreCase) ? leaf + hint : leaf + sniff.Extension;
       if (hint != null)
         return leaf + hint;
       int dot = leaf.LastIndexOf('.');
       return dot > 0 ? leaf : leaf + sniff.Extension;
+    }
+
+    private static readonly HashSet<string> RealExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    { ".awc", ".meta", ".xml", ".txt", ".dat", ".list", ".fxdb", ".spsdb", ".json", ".csv", ".ini", ".cfg", ".ymt" };
+
+    /// <summary>Whether the (hashed) name ends in a file extension of its own.</summary>
+    private static bool HasRealExtension(string leaf)
+    {
+      int dot = leaf.LastIndexOf('.');
+      return dot > 0 && RealExtensions.Contains(leaf.Substring(dot));
     }
 
     // ── data ─────────────────────────────────────────────────────────────
@@ -460,8 +547,16 @@ namespace RageLib.FileSystem
       // Encrypted members: decrypt the payload (CTR over its encrypted runs) to
       // the real member bytes (usually a zlib stream), using the static key read
       // from the user's executable.
+      // A resource's encryption starts after its 16-byte header (the zlib pages are
+      // encrypted, the header is not): decrypted from byte 0, scripts (.zscript)
+      // never unpacked. Its runs are measured over the stored pages.
       if (e.IsEncrypted && e.EncDescriptor != null && _cipher != null && _cipher.PayloadReady)
-        _cipher.DecryptPayload(raw, e.UncompressedSize, e.EncDescriptor);
+      {
+        if (e.IsResource && raw.Length > Rpf9Resource.HeaderSize)
+          _cipher.DecryptPayload(raw.AsSpan(Rpf9Resource.HeaderSize), raw.Length - Rpf9Resource.HeaderSize, e.EncDescriptor);
+        else
+          _cipher.DecryptPayload(raw, e.UncompressedSize, e.EncDescriptor);
+      }
 
       // Resources: join their zlib pages into the system + graphics sections and
       // serve them in SparkIV's "RSC9" container, which the viewers split again
@@ -487,6 +582,10 @@ namespace RageLib.FileSystem
         if (inflated != null && inflated.Length > 0)
           return inflated;
       }
+
+      // PS5 build: the same pages as raw deflate, without a zlib header.
+      if (raw.Length < e.UncompressedSize && Rpf9Resource.UnpackRawDeflate(raw, e.UncompressedSize, 0) is byte[] deflated)
+        return deflated;
 
 
       // Stored members are padded to 16 bytes on disk; return their exact size.
@@ -520,6 +619,10 @@ namespace RageLib.FileSystem
 
     // ── classification ───────────────────────────────────────────────────
 
+    /// <summary>The extension of a member whose type neither its type code nor its content tells: none. The
+    /// real extension was part of the name, which RPF9 keeps only as a hash.</summary>
+    private const string UnknownExtension = "";
+
     private readonly struct Sniff
     {
       public Sniff(string ext, string kind, bool confident) { Extension = ext; Kind = kind; Confident = confident; }
@@ -533,13 +636,13 @@ namespace RageLib.FileSystem
     private static Sniff SniffMember(FileStream fs, Rpf9Entry e)
     {
       if (e.StoredSize < 4 || e.Offset + 4 > fs.Length)
-        return new Sniff(".bin", "empty", false);
+        return new Sniff(UnknownExtension,"empty", false);
       int n = (int)Math.Min(e.StoredSize, 4096);
       byte[] head = new byte[n];
       fs.Seek(e.Offset, SeekOrigin.Begin);
       int got = fs.Read(head, 0, n);
       if (got < 4)
-        return new Sniff(".bin", "empty", false);
+        return new Sniff(UnknownExtension,"empty", false);
 
       // Encrypted members: decrypt the head so it is classified by its real
       // content (the per-byte keystream only depends on the byte's offset, so a
@@ -562,26 +665,26 @@ namespace RageLib.FileSystem
           if (peek[0] == 'P' && peek[1] == 'S' && peek[2] == 'I' && peek[3] == 'N') return new Sniff(".psin", "zlib · PSIN metadata", false);
           if (LooksLikeXml(peek)) return new Sniff(".xml", "zlib · XML", false);
         }
-        return new Sniff(".bin", "zlib", false);
+        return new Sniff(UnknownExtension,"zlib", false);
       }
 
-      // Resources: the record's extension code names the type (".ztd", ".zldbmt", ...).
+      // Resources: the record's extension code names the type (".ztd", ".zldbmt", ...; ".ptd" … on the PS5).
       if (e.IsResource)
       {
-        string ext = Rpf9Extensions.Name(e.ExtensionCode);
+        string ext = Rpf9Extensions.Name(e.ExtensionCode, PlatformLetter);
         return ext != null
           ? new Sniff(ext, ResourceKind(ext), true)
           : new Sniff(".r9resource", $"resource (type {e.ExtensionCode})", false);
       }
       if (e.StoredSize < e.UncompressedSize)
-        return new Sniff(".bin", e.IsEncrypted || e.HasChunks ? "encrypted/chunked (not yet decoded)" : "transformed (not yet decoded)", false);
+        return new Sniff(UnknownExtension,e.IsEncrypted || e.HasChunks ? "encrypted/chunked (not yet decoded)" : "transformed (not yet decoded)", false);
 
       bool allZero = true;
       for (int i = 0; i < Math.Min(got, 32); i++) if (head[i] != 0) { allZero = false; break; }
-      return new Sniff(".bin", allZero ? "padding / empty" : "raw", false);
+      return new Sniff(UnknownExtension,allZero ? "padding / empty" : "raw", false);
     }
 
-    private static string ResourceKind(string ext) => ext switch
+    private static string ResourceKind(string ext) => Rpf9Extensions.Canonical(ext) switch
     {
       ".ztd" => "resource · texture dictionary",
       ".zdr" => "resource · drawable",

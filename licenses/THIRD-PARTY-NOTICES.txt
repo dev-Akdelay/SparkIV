@@ -11,6 +11,7 @@ licenses. The license texts of the components marked [file] are in the files nam
 - BCnEncoder.Net (MIT OR Unlicense; used under the Unlicense), https://github.com/Nominom/BCnEncoder.NET
 - Concentus (BSD-3-Clause, the Opus license), https://github.com/lostromb/concentus
   [file] Concentus-LICENSE.txt
+- NVorbis (MIT), https://github.com/NVorbis/NVorbis
 - Vortice.Windows (MIT), https://github.com/amerkoleci/Vortice.Windows
 - SharpGen.Runtime (MIT), https://github.com/SharpGenTools/SharpGenTools
 - DirectX Shader Compiler (Microsoft Software License Terms; LLVM Release License; MIT),
@@ -96,6 +97,35 @@ SharpGen.Runtime, SharpGen.Runtime.COM (used by Vortice.Windows)
 Copyright (c) 2010-2017 Alexandre Mutel, 2017-2023 Jeremy Koritzinsky, 2023-2024 Amer Koleci
 
 Licensed under the MIT License, with the same terms as Velopack's below.
+
+
+-------------------------------------------------------------------------------
+NVorbis
+-------------------------------------------------------------------------------
+
+Copyright (c) 2020 Andrew Ward
+
+Licensed under the MIT License, with the same terms as Velopack's below.
+
+
+-------------------------------------------------------------------------------
+FFmpeg (ported code: MP3 and WMA Pro / XMA2 decoding)
+-------------------------------------------------------------------------------
+
+RageLib's Mp3Decoder.cs and XmaDecoder.cs are C# ports of parts of FFmpeg n7.1
+(libavcodec: mpegaudiodec_template.c, mpegaudiodec_float.c, mpegaudiodsp_template.c,
+mpegaudiodsp.c, mpegaudiodsp_data.c, dct32_template.c, mpegaudiodec_common.c,
+mpegaudiodecheader.c, mpegaudiodata.c, mpegaudiotabs.h, mpegaudio_tablegen.h,
+wmaprodec.c, wmaprodata.h, wma.c; libavutil: float_dsp.c, tx_template.c).
+
+Copyright (c) 2001, 2002 Fabrice Bellard; (c) 2007 Baptiste Coudurier, Benjamin
+Larsson, Ulion; (c) 2008 - 2011 Sascha Sommer, Benjamin Larsson; (c) 2010 Michael
+Niedermayer; and the other FFmpeg developers (https://ffmpeg.org/).
+
+FFmpeg is free software licensed under the GNU Lesser General Public License,
+version 2.1 or later. As section 3 of the LGPL 2.1 permits, the ported code is
+distributed under the GNU General Public License, version 3 or later, like the rest
+of SparkIV. No FFmpeg library is part of SparkIV.
 
 
 -------------------------------------------------------------------------------

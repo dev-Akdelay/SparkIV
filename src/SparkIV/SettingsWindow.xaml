@@ -48,6 +48,9 @@
             <SelectorBarItem Text="Cutscenes" Tag="CutscenesPage">
                 <SelectorBarItem.Icon><FontIcon Glyph="&#xE714;" /></SelectorBarItem.Icon>
             </SelectorBarItem>
+            <SelectorBarItem Text="Names" Tag="NamesPage">
+                <SelectorBarItem.Icon><FontIcon Glyph="&#xE8EC;" /></SelectorBarItem.Icon>
+            </SelectorBarItem>
             <SelectorBarItem Text="Updates" Tag="UpdatesPage">
                 <SelectorBarItem.Icon><FontIcon Glyph="&#xE895;" /></SelectorBarItem.Icon>
             </SelectorBarItem>
@@ -91,6 +94,41 @@
                                 <Button x:Name="ResetBackupButton" Content="Reset" Click="ResetBackupFolder_Click"
                                         ToolTipService.ToolTip="Use the default folder in Documents again" />
                             </StackPanel>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <ScrollViewer x:Name="NamesPage" Padding="24,8,24,24" Visibility="Collapsed">
+                <StackPanel Spacing="4">
+                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Text="Many names in the newer games are recovered from hashes: file names, sound names, names in scripts. Some are confirmed, others only likely or guessed. Changes apply to lists and views opened afterwards." />
+                    <Border Padding="16,12,16,12" CornerRadius="4" BorderThickness="1"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="Mark names that are not confirmed" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           Text="Shows such names in yellow, with this legend next to them. Off: every name looks the same; a file's details still say how sure its name is." />
+                                <StackPanel Spacing="2">
+                                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}">
+                                        <Run Text="ALLIGATOR_GROWL_01" Foreground="{ThemeResource UncertainNameBrush}" />
+                                        <Run Text="  likely: the hash matches, but the evidence is weaker (a short hash, or only a list with many brute-forced names has it)" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </TextBlock>
+                                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}">
+                                        <Run Text="BLOW_02" Foreground="{ThemeResource UncertainNameBrush}" FontStyle="Italic" />
+                                        <Run Text="  guessed: plausible, but with little evidence; it may be wrong" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </TextBlock>
+                                </StackPanel>
+                            </StackPanel>
+                            <ToggleSwitch x:Name="MarkNamesSwitch" Grid.Column="1" VerticalAlignment="Center"
+                                          OnContent="" OffContent="" MinWidth="0" Toggled="MarkNamesSwitch_Toggled" />
                         </Grid>
                     </Border>
                 </StackPanel>
@@ -196,10 +234,10 @@
                     <StackPanel Spacing="2">
                         <TextBlock x:Name="AboutVersionText" Style="{StaticResource SubtitleTextBlockStyle}" />
                         <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                   Text="A file browser, viewer and editor for Grand Theft Auto IV and Episodes from Liberty City (PC), with experimental, read-only support for Red Dead Redemption 2 (PC) and Grand Theft Auto VI (Xbox Series)." />
+                                   Text="A file browser, viewer and editor for Grand Theft Auto IV and Episodes from Liberty City (PC), with experimental, read-only support for Red Dead Redemption 2 (PC) and highly experimental, read-only support for Grand Theft Auto VI (Xbox Series and PlayStation 5); none of its features are finished." />
                     </StackPanel>
                     <TextBlock TextWrapping="Wrap" IsTextSelectionEnabled="True"
-                               Text="Copyright (C) 2026 reditec. Based on SparkIV and RageLib by aru (2008–2009), continued by Ahmed Walid (ahmed605) and Silent Spud. Grand Theft Auto VI support with help from PB07 (file names, decryption)." />
+                               Text="Copyright (C) 2026 reditec. Based on SparkIV and RageLib by aru (2008–2009), continued by Ahmed Walid (ahmed605) and Silent Spud. Grand Theft Auto VI support with help from PB07 (file names, decryption). GTA VI file names from the GTA6-StringsDatabase by the OpenVI-CE team, used with permission from i64_re." />
                     <TextBlock TextWrapping="Wrap" FontWeight="SemiBold"
                                Text="This tool may only be used for OFFLINE MODDING. We expressly distance ourselves from any use of SparkIV for online modding (the games' online modes, cheating, or anything that affects other players or the games' online services)." />
                     <TextBlock TextWrapping="Wrap"

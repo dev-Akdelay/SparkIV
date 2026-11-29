@@ -47,6 +47,11 @@
                                 ToolTipService.ToolTip="Show where the model's lights are: their colour, a spot's cone">
                 <AppBarToggleButton.Icon><FontIcon Glyph="&#xEA80;" /></AppBarToggleButton.Icon>
             </AppBarToggleButton>
+            <!-- Only for GTA VI vehicles: their wheels are separate models, put on by SparkIV -->
+            <AppBarToggleButton x:Name="WheelsButton" Label="Wheels" IsChecked="True" Click="Wheels_Click" Visibility="Collapsed"
+                                ToolTipService.ToolTip="Show the vehicle's wheels (GTA VI keeps rims and tyres in separate models, vehicles_wheels.rpf)">
+                <AppBarToggleButton.Icon><FontIcon Glyph="&#xE804;" /></AppBarToggleButton.Icon>
+            </AppBarToggleButton>
             <AppBarElementContainer VerticalContentAlignment="Center">
                 <ComboBox x:Name="BackgroundBox" MinWidth="120" Margin="8,0,8,0" SelectionChanged="BackgroundBox_SelectionChanged"
                           ToolTipService.ToolTip="Background of the view">

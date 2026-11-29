@@ -217,6 +217,11 @@ namespace SparkIV.WinUI.Viewers
         if (textures.TryGetValue(id, out var file))
         {
           materials.AppendLine("map_Kd " + file);
+          // see-through by the texture's alpha (decals, cut-outs): the same PNG as the opacity map
+          if (id >= 0 && (scene.Materials[id].Blend || scene.Materials[id].Cutout) && !scene.Materials[id].Glass)
+          {
+            materials.AppendLine("map_d " + file);
+          }
         }
         materials.AppendLine();
       }

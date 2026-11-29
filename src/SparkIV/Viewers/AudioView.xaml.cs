@@ -138,7 +138,13 @@ namespace SparkIV.WinUI.Viewers
     {
       _groups.Clear();
       _groups.AddRange(_bank.BuildGroups());
-      ShowGroups();
+      // The legend for the yellow names, if the bank has some.
+      NameLegend.Text = Services.NameMarks.Legend;
+      NameLegend.Visibility = _groups.Any(g => g.Any(r => r.IsNameMarked)) ? Visibility.Visible : Visibility.Collapsed;
+      // A bank opens sorted by name.
+      _sortKey = "Name";
+      _ascending = true;
+      ApplySort();
     }
 
     private void ShowGroups()
@@ -152,13 +158,19 @@ namespace SparkIV.WinUI.Viewers
       string key = (string)((Button)sender).Tag;
       _ascending = key != _sortKey || !_ascending;
       _sortKey = key;
+      ApplySort();
+    }
 
-      Func<AudioTrackRow, IComparable> by = key switch
+    /// <summary>Sorts the tracks by <see cref="_sortKey"/>. By name, named tracks come alphabetically (ignoring
+    /// case) before the ones known only by their hash (0x...).</summary>
+    private void ApplySort()
+    {
+      Func<AudioTrackRow, IComparable> by = _sortKey switch
       {
         "Channels" => r => r.Channels,
         "Length" => r => r.Track.Length,
         "Rate" => r => r.Track.SamplesPerSecond,
-        _ => r => r.Name,
+        _ => r => (r.Name.StartsWith("0x", StringComparison.Ordinal) ? "1" : "0") + r.Name.ToUpperInvariant(),
       };
 
       var selected = TrackList.SelectedItem;
@@ -166,11 +178,14 @@ namespace SparkIV.WinUI.Viewers
       // Multichannel groups keep their members in speaker order and are sorted by their track;
       // the mono tracks are sorted among themselves.
       var multichannel = _groups.Where(g => g.IsMultichannel);
-      multichannel = _ascending ? multichannel.OrderBy(g => by(g[0])) : multichannel.OrderByDescending(g => by(g[0]));
+      // Names compare ordinally, so GROWL_02 stays before GROWL_10 and underscores are not skipped.
+      var order = Comparer<IComparable>.Create((a, b) =>
+        a is string sa && b is string sb ? string.CompareOrdinal(sa, sb) : a.CompareTo(b));
+      multichannel = _ascending ? multichannel.OrderBy(g => by(g[0]), order) : multichannel.OrderByDescending(g => by(g[0]), order);
       var sorted = multichannel.ToList();
       foreach (var group in _groups.Where(g => !g.IsMultichannel))
       {
-        var rows = _ascending ? group.OrderBy(by).ToList() : group.OrderByDescending(by).ToList();
+        var rows = _ascending ? group.OrderBy(by, order).ToList() : group.OrderByDescending(by, order).ToList();
         group.Clear();
         group.AddRange(rows);
         sorted.Add(group);
@@ -568,7 +583,40 @@ namespace SparkIV.WinUI.Viewers
       // GTA VI audio wave containers start with "ADAT".
       if (data.Length >= 4 && data[0] == 'A' && data[1] == 'D' && data[2] == 'A' && data[3] == 'T')
       {
-        return new AwcBank(AwcFile.Parse(data), data);
+        var awc = AwcFile.Parse(data);
+        bool rdr2 = file.SourceGame == "RDR2";
+        // RDR2: the track names of the strings database SparkIV ships (the "AudioTracks" list; a stream id is the
+        // 29-bit joaat of its name). Confirmed names are sure, the others likely.
+        if (rdr2 && Services.Rdr2Support.Current?.Names is RageLib.Rdr2.Pc.Rdr2Names rdr2Names)
+        {
+          foreach (var stream in awc.Streams)
+          {
+            if (stream.Id == 0 || !string.IsNullOrEmpty(stream.KnownName)) continue;
+            string? name = rdr2Names.Lookup(RageLib.Rdr2.Pc.Rdr2Names.Kind.AudioTracks, stream.Id, null, out bool confirmed);
+            if (string.IsNullOrEmpty(name)) continue;
+            stream.KnownName = name.ToUpperInvariant();
+            stream.NameConfidence = confirmed ? RageLib.Common.NameConfidence.Sure : RageLib.Common.NameConfidence.Likely;
+          }
+        }
+        // RDR2: names SparkIV research found that the database lacks (data/names/rdr2/audio.tsv).
+        if (rdr2)
+        {
+          try { RageLib.GtaVI.Audio.AwcNames.ApplyRdr2(awc); }
+          catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        // Then the sound names shipped with SparkIV for the streams still unnamed (many sounds are in both games),
+        // and for GTA VI the names of speech streams recovered from the game's conversation metadata (read once,
+        // then cached).
+        string? exe = RageLib.FileSystem.GtaVIFileSystem.LoadedExecutable;
+        try
+        {
+          RageLib.GtaVI.Audio.AwcNames.Apply(awc, !rdr2 && exe != null ? Path.GetDirectoryName(exe)! : null);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+          // Without names the streams show their hashes, as before.
+        }
+        return new AwcBank(awc, data);
       }
       var audio = new AudioFile();
       audio.Open(new MemoryStream(data));

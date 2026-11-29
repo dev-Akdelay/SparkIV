@@ -178,12 +178,22 @@ namespace SparkIV.WinUI.Model
       Add("Animation", 5, AnimationGlyph, ".zfd", "Frame filter dictionary");
       Add("Animation", 5, AnimationGlyph, ".zpmd", "Parameterized motion dictionary");
       Add("Scripts", 7, ScriptGlyph, ".zsc", "Compiled Scripts");
+      Add("Scripts", 7, ScriptGlyph, ".zscript", "Compiled Scripts");
       Add("Text and Data", 8, TextGlyph, ".zmt", "Metadata");
       Add("Text and Data", 8, TextGlyph, ".zldbmt", "Text database (subtitles)");
       Add("Text and Data", 8, TextGlyph, ".psin", "Parser metadata (PSIN)");
       Add("Shaders and Effects", 9, ShaderGlyph, ".zpt", "Particle effects");
       Add("Shaders and Effects", 9, ShaderGlyph, ".sgd5", "Shader database");
       Add("Videos and Documents", 11, VideoGlyph, ".bik", "Bink Video");
+
+      // Grand Theft Auto VI on the PlayStation 5: the same types in its "p" row (".ptd" for ".ztd"). A name an
+      // older game already uses (".ped", GTA IV's ped information) keeps that meaning.
+      foreach (var known in new List<KeyValuePair<string, FileType>>(Known))
+      {
+        string ps5 = known.Key.StartsWith(".z", StringComparison.OrdinalIgnoreCase) ? ".p" + known.Key.Substring(2) : null;
+        if (ps5 != null && RageLib.GtaVI.Pc.Rpf9Extensions.Canonical(ps5) == known.Key)
+          Known.TryAdd(ps5, known.Value);
+      }
     }
 
     private static void Add(string group, int order, string glyph, string extension, string name)

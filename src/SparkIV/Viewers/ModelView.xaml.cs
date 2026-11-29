@@ -56,6 +56,10 @@ namespace SparkIV.WinUI.Viewers
       {
         // A box changed by hand ends the stepping.
         _step = -1;
+        if (scene.WheelsPart != null)
+        {
+          WheelsButton.IsChecked = scene.WheelsPart.IsChecked != false;
+        }
         SendVisible(fit: false);
         UpdateStatus();
         UpdateStepText();
@@ -81,6 +85,7 @@ namespace SparkIV.WinUI.Viewers
       WireframeButton.IsChecked = s_wireframe;
       LightsButton.IsChecked = s_lights;
       LightsButton.Visibility = scene.Lights.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+      WheelsButton.Visibility = scene.WheelsPart != null ? Visibility.Visible : Visibility.Collapsed;
       UpdateStatus();
       UpdateStepText();
       // Page Up and Down go through the spots (while there are some).
@@ -148,7 +153,9 @@ namespace SparkIV.WinUI.Viewers
         do
         {
           _reloadAgain = false;
-          var again = await System.Threading.Tasks.Task.Run(() => ModelScene.Load(_context.File, _context.File.GetData()));
+          bool gtavi = RageLib.GtaVI.Models.Rpf9DrawableReader.IsDrawableExtension(Path.GetExtension(_context.File.Name));
+          var again = await System.Threading.Tasks.Task.Run(() => gtavi ? ModelScene.FromGtaVI(_context.File, _context.File.GetData())
+                                                                        : ModelScene.Load(_context.File, _context.File.GetData()));
           if (!_scene.TakeTexturesFrom(again))
           {
             _context.ShowMessage("Textures not updated", "The model changed too much; open it again to see it.", true);
@@ -310,6 +317,16 @@ namespace SparkIV.WinUI.Viewers
     }
 
     #endregion
+
+    /// <summary>GTA VI vehicles: shows or hides the wheels SparkIV put on (the tree's "Wheels" node).</summary>
+    private void Wheels_Click(object sender, RoutedEventArgs e)
+    {
+      if (_scene.WheelsPart != null)
+      {
+        // through the property: the tree's boxes follow and the view is told (CheckedChanged)
+        _scene.WheelsPart.IsChecked = WheelsButton.IsChecked == true;
+      }
+    }
 
     private void Options_Click(object sender, RoutedEventArgs e)
     {

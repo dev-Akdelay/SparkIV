@@ -79,6 +79,34 @@ namespace SparkIV.WinUI.Viewers
   }
 
   /// <summary>
+  /// Name tables (GTA VI's audio.rpf\core.metadata.rpf\config\*.rel.nametable): the plain names of the objects in
+  /// a metadata chunk, each ending with a zero byte. Shown as text, one name per line.
+  /// </summary>
+  internal sealed class NameTableViewer : IViewer
+  {
+    public object Load(File file, byte[] data)
+    {
+      var text = new StringBuilder(data.Length + 16);
+      int start = 0;
+      for (int i = 0; i <= data.Length; i++)
+      {
+        if (i < data.Length && data[i] != 0)
+        {
+          continue;
+        }
+        if (i > start)
+        {
+          text.Append(Encoding.Latin1.GetString(data, start, i - start)).Append('\n');
+        }
+        start = i + 1;
+      }
+      return text.ToString();
+    }
+
+    public FrameworkElement CreateView(ViewerContext context, object loaded) => new TextDocumentView(context, (string)loaded, "data");
+  }
+
+  /// <summary>
   /// Any file as bytes, for "Open as binary". A resource (.wtd, .wdr ...) is decompressed and shown in its
   /// system and graphics parts.
   /// </summary>

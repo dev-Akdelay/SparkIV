@@ -317,7 +317,11 @@ namespace SparkIV.WinUI
         _secrets = secrets;
         if (!_closed)
         {
-          _extractText.Text = "✓  " + secrets.KeyCount + " keys and the cipher tables were found and saved. Click Next.";
+          var missing = new List<string>();
+          foreach (var tag in secrets.MissingExtraKeys()) missing.Add("0x" + tag.ToString("X2"));
+          _extractText.Text = "✓  " + secrets.KeyCount + " keys and the cipher tables were found and saved. Click Next." +
+            (missing.Count == 0 ? "" : " (Not in the game's memory: key " + string.Join(", ", missing) +
+             "; the few archives that use it stay closed.)");
         }
       }
       catch (OperationCanceledException)

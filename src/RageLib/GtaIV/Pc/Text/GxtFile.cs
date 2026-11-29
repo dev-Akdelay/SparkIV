@@ -43,13 +43,30 @@ namespace RageLib.GtaIV.Pc.Text
   /// (all but MAIN start with their name again) has "TKEY" with (offset, key hash) pairs and "TDAT" with
   /// the texts in UTF-16, each ending in a zero character.
   /// </remarks>
+  /// <summary>One text of a GTA IV text table as stored: its table, the hash of its key and the raw text.</summary>
+  public readonly struct GxtEntry
+  {
+    public GxtEntry(string table, uint hash, string text) { Table = table; Hash = hash; Text = text; }
+    public string Table { get; }
+    public uint Hash { get; }
+    /// <summary>The text as stored; <see cref="GxtFile.ToUnicode"/> turns it into Unicode.</summary>
+    public string Text { get; }
+  }
+
   public class GxtFile
   {
     private readonly Dictionary<uint, string> _entries = new Dictionary<uint, string>();
+    private readonly List<GxtEntry> _list = new List<GxtEntry>();
 
     public int Count
     {
       get { return _entries.Count; }
+    }
+
+    /// <summary>Every text in the order of the file, table by table.</summary>
+    public IReadOnlyList<GxtEntry> Entries
+    {
+      get { return _list; }
     }
 
     public void Open(Stream stream)
@@ -92,7 +109,9 @@ namespace RageLib.GtaIV.Pc.Text
           {
             end += 2;
           }
-          _entries[key.Value] = Encoding.Unicode.GetString(data, key.Key, end - key.Key);
+          string text = Encoding.Unicode.GetString(data, key.Key, end - key.Key);
+          _entries[key.Value] = text;
+          _list.Add(new GxtEntry(table.Key, key.Value, text));
         }
       }
     }

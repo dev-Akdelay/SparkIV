@@ -105,7 +105,12 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Orientation="Horizontal" Spacing="10" Padding="{x:Bind NamePadding}">
                                     <FontIcon Glyph="{x:Bind Glyph}" FontSize="16" />
-                                    <TextBlock Text="{x:Bind Name}" FontWeight="{x:Bind NameWeight}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{x:Bind Name}" FontWeight="{x:Bind NameWeight}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               Visibility="{x:Bind PlainNameVisibility}" />
+                                    <!-- A recovered name that is not confirmed (Settings → Names) -->
+                                    <TextBlock Text="{x:Bind Name}" FontWeight="{x:Bind NameWeight}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               Visibility="{x:Bind MarkedNameVisibility}" FontStyle="{x:Bind MarkedNameStyle}"
+                                               Foreground="{ThemeResource UncertainNameBrush}" ToolTipService.ToolTip="{x:Bind MarkedNameHint}" />
                                 </StackPanel>
                                 <TextBlock Grid.Column="1" Text="{x:Bind Channels}" Padding="8,0" VerticalAlignment="Center"
                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
@@ -139,8 +144,17 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <TextBlock x:Name="NowPlaying" Grid.ColumnSpan="8" Style="{StaticResource CaptionTextBlockStyle}"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                <Grid Grid.ColumnSpan="8" ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="NowPlaying" Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                    <!-- What the yellow track names mean (shown while the list has some) -->
+                    <TextBlock x:Name="NameLegend" Grid.Column="1" Visibility="Collapsed" Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource UncertainNameBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
 
                 <Button x:Name="PlayButton" Grid.Row="1" Click="Play_Click" Style="{StaticResource AccentButtonStyle}" Width="44" Height="36"
                         ToolTipService.ToolTip="Play (Space)" AutomationProperties.Name="Play">

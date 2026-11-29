@@ -57,14 +57,25 @@ The tables and the IV are in a complete RDR2.exe in plaintext; SparkIV also take
 during the setup, so it does not depend on that.
 
 ## Keys (solved)
-- 165 per-archive keys of 288 bytes (36 u64, TFIT2 round-key schedules), by tag; the last three list positions map to
-  tags 0xC0 (master), 0xC5, 0xC6 (0xC6 has no key in the game's set).
+- 166 per-archive keys of 288 bytes (36 u64, TFIT2 round-key schedules), by tag: 163 base keys for tags 0x00..0xA2
+  and three extras for the tags 0xC0, 0xC5, 0xC6 (list positions 163..165, as in librdr3's `RDR2_PC_KEY_HASHES`).
+- **0xC6 is the script archives' key** (`update_2.rpf` → `x64/levels/rdr3/script/script_rel.rpf`; `script_mp_rel`'s
+  entries need an extra key too). Until 2026-11-28 SparkIV's `Rdr2KeyIds.txt` lacked the 0xC0 entry, so the 0xC5 key
+  was filed as 0xC0 and the 0xC6 key as 0xC5, and the scripts could not be opened. Loading a cache now files every
+  key under the tag its own fingerprint names, so older caches are corrected without running the game again.
+- The 0xC0 key is in RDR2.exe in plain form. A cache that lacks it takes it from the exe once (side file
+  `rdr2keys.cache.exescan` remembers which exe was searched); the setup does the same.
+- The setup needs the 163 base keys; an extra key it does not find in the game's memory is kept from the earlier
+  cache or taken from RDR2.exe.
+- Result with all 166 keys: every archive opens except `update_4/x64/textures/fallen_foliage_coverage_txds` (tag
+  0xD4, in no known key set) and the archives the launcher has not downloaded yet. 2,195 scripts (1,639 story,
+  556 online) decrypt and decompress.
 - They are not in RDR2.exe in a readable form; the running game holds them decrypted. OpenIV instead embeds them
   AES-256-ECB-encrypted with a key that is in RDR2.exe (night of 2026-11-22/23; not used by SparkIV).
 - SparkIV reads them once from the running game (`Rdr2GameMemory`, ReadProcessMemory, offline in story mode: the game
   notices the access and stops with an error) and caches them with the cipher tables
   (`%LOCALAPPDATA%\SparkIV\rdr2keys.cache`, format `RKC3`). Verified: 165/165 keys from the live game, identical by
-  SHA-256 to the ones OpenIV uses. The keys are stable across game versions.
+  SHA-256 to the ones OpenIV uses (that check covered the 165 found then). The keys are stable across game versions.
 
 ## Oodle
 Compressor 2. SparkIV calls `OodleLZ_Decompress` of the game's own `oo2core_5_win64.dll` (next to RDR2.exe) through

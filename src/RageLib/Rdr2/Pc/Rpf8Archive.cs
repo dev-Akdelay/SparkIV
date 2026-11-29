@@ -127,7 +127,9 @@ namespace RageLib.Rdr2.Pc
       if (tag != Rdr2Secrets.NoEncryption)
       {
         if (secrets == null || !secrets.HasKey(tag))
-          throw new InvalidDataException($"The RDR2 key 0x{tag:X2} for this archive is not available.");
+          throw new InvalidDataException(tag < Rdr2Secrets.BaseKeyCount || Array.IndexOf(Rdr2Secrets.ExtraKeyTags, tag) >= 0
+            ? $"The RDR2 key 0x{tag:X2} for this archive is not available. Run the RDR2 setup again (Settings) while the game is running in story mode."
+            : $"This archive uses the key tag 0x{tag:X2}, which is in no known RDR2 key set.");
         secrets.Decrypt(tag, toc);
       }
 

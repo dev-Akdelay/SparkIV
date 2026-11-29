@@ -87,6 +87,9 @@
   body.light .kw, body.light .op { color: #0000ff; } body.light .cf { color: #af00db; } body.light .fn { color: #795e26; }
   body.light .na, body.light .lb { color: #267f99; } body.light .va { color: #001080; } body.light .nu { color: #098658; }
   body.light .st { color: #a31515; } body.light .co { color: #008000; }
+  /* Names that are not confirmed (Settings → Names): likely yellow, guessed yellow italic */
+  .mk, .mg { color: #e5b83a !important; } .mg { font-style: italic; }
+  body.light .mk, body.light .mg { color: #9a6700 !important; }
   ::-webkit-scrollbar { width: 12px; height: 12px; }
   ::-webkit-scrollbar-thumb { background: var(--thumb); background-clip: content-box; border: 4px solid transparent; border-radius: 6px; }
   ::-webkit-scrollbar-thumb:hover { border-width: 3px; }
@@ -112,6 +115,23 @@
 
   const span = (cls, s) => '<span class="' + cls + '">' + escapeHtml(s) + "</span>";
 
+  // Names that are not confirmed, sent by SparkIV before the text: identifiers and string-literal texts.
+  let marks = { ids: new Map(), strs: new Map(), likelyHint: "", guessHint: "" };
+  function setMarks(m) {
+    const ids = new Map(), strs = new Map();
+    for (const s of m.likelyIds || []) ids.set(s, "mk");
+    for (const s of m.guessIds || []) ids.set(s, "mg");
+    for (const s of m.likelyStrings || []) strs.set(s, "mk");
+    for (const s of m.guessStrings || []) strs.set(s, "mg");
+    marks = { ids: ids, strs: strs, likelyHint: m.likelyHint || "", guessHint: m.guessHint || "" };
+  }
+  // A token with its usual class, marked if its name is not confirmed (the tooltip says how sure it is).
+  function markedSpan(cls, s, mark) {
+    if (!mark) return cls ? span(cls, s) : escapeHtml(s);
+    const hint = mark === "mg" ? marks.guessHint : marks.likelyHint;
+    return '<span class="' + (cls ? cls + " " : "") + mark + '" title="' + hint.replace(/"/g, "&quot;") + '">' + escapeHtml(s) + "</span>";
+  }
+
   const SCRIPT_KEYWORDS = new Set(["void", "function", "auto", "var", "int", "float", "bool", "char", "true", "false", "params", "vars"]);
   const SCRIPT_CONTROL = new Set(["if", "else", "while", "for", "do", "switch", "case", "default", "break", "continue", "return", "NOT", "AND", "OR"]);
   const SCRIPT_TOKEN = /(\/\/.*)|("(?:[^"\\]|\\.)*"?)|(@[0-9a-fA-F]+\b)|(\b0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?(?:[eE][-+]?\d+)?f?\b)|([A-Za-z_][A-Za-z0-9_]*)(\s*\()?/g;
@@ -132,7 +152,10 @@
       out += escapeHtml(line.substring(rest, m.index));
       rest = SCRIPT_TOKEN.lastIndex;
       if (m[1] !== undefined) out += span("co", m[1]);
-      else if (m[2] !== undefined) out += span("st", m[2]);
+      else if (m[2] !== undefined) {
+        const inner = m[2].length >= 2 && m[2].endsWith('"') ? m[2].slice(1, -1) : null;
+        out += markedSpan("st", m[2], inner !== null && marks.strs.size ? marks.strs.get(inner) : undefined);
+      }
       else if (m[3] !== undefined) out += span("lb", m[3]);
       else if (m[4] !== undefined) out += span("nu", m[4]);
       else {
@@ -143,7 +166,7 @@
         else if (SCRIPT_KEYWORDS.has(word)) cls = "kw";
         else if (call) cls = /^[A-Z0-9_]+$/.test(word) && /[A-Z]/.test(word) ? "na" : "fn";
         else if (/^(?:var|temp)\d+$|^[lg]_|^[GL]$/.test(word)) cls = "va";
-        out += (cls ? span(cls, word) : escapeHtml(word)) + escapeHtml(call);
+        out += markedSpan(cls, word, marks.ids.size ? marks.ids.get(word) : undefined) + escapeHtml(call);
       }
     }
     return out + escapeHtml(line.substring(rest));
@@ -473,7 +496,8 @@
   if (window.chrome && chrome.webview) {
     chrome.webview.addEventListener("message", e => {
       const m = e.data;
-      if (m.type === "text") show(m.text, m.language);
+      if (m.type === "marks") setMarks(m);
+      else if (m.type === "text") show(m.text, m.language);
       else if (m.type === "wrap") setWrap(m.on);
       else if (m.type === "theme") setTheme(m.dark, m.selection);
       else if (m.type === "goto") goToLine(m.line);

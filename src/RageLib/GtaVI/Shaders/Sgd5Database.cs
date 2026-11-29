@@ -77,9 +77,17 @@ namespace RageLib.GtaVI.Shaders
     public int PackedLength { get; }
     public int UnpackedSize { get; }
 
-    /// <summary>The DXBC container (with DXIL), or null if the stream is corrupt.</summary>
+    /// <summary>A PS5 shader: an AGC program ("sgaProg") stored without compression.</summary>
+    public bool IsStored { get; init; }
+
+    /// <summary>The extension an exported shader gets: ".dxbc" (Xbox) or ".sgaprog" (PS5 AGC program).</summary>
+    public string ExportExtension => IsStored ? ".sgaprog" : ".dxbc";
+
+    /// <summary>The DXBC container (with DXIL), the PS5 AGC program, or null if the stream is corrupt.</summary>
     public byte[]? Unpack()
     {
+      if (IsStored)
+        return _file.AsSpan(PackedOffset, PackedLength).ToArray();
       try
       {
         using var input = new MemoryStream(_file, PackedOffset, PackedLength, writable: false);
@@ -233,6 +241,14 @@ namespace RageLib.GtaVI.Shaders
       uint n = c.U32();
       int record = c.Take(n);
       var f = c.File;
+      // the PS5 build stores its shaders as they are: an AGC program ("sgaProg", RDNA machine code), no deflate
+      if (n >= 8 && f.AsSpan(record, 8).SequenceEqual("sgaProg\0"u8))
+      {
+        ulong storedHash = c.U64();
+        c.Take(0x90);
+        c.Take(c.U32());
+        return new Sgd5Shader(f, stage, index, name, kind, storedHash, record, (int)n, (int)n) { IsStored = true };
+      }
       if (n < 12 || BinaryPrimitives.ReadUInt32LittleEndian(f.AsSpan(record)) != Marker || BinaryPrimitives.ReadUInt32LittleEndian(f.AsSpan(record + 4)) != n)
         throw new InvalidDataException("Bad shader record.");
       int unpacked = (int)BinaryPrimitives.ReadUInt32LittleEndian(f.AsSpan(record + 8));

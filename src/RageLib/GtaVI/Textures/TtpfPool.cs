@@ -80,7 +80,23 @@ namespace RageLib.GtaVI.Textures
       public int ZBlockStride { get; init; }
       public bool MipMajorSlices { get; init; }
       public bool Volume { get; init; }
+      /// <summary>The PS5 build's 64 KB tiles (see <see cref="Ps5Patterns"/>).</summary>
+      public bool Ps5Swizzle { get; init; }
     }
+
+    /// <summary>
+    /// The PS5 build's 64 KB tile swizzle: the 4 KB pattern, continued to bit 15 with alternating y and x bits.
+    /// Measured for 8- and 16-byte elements (BC1, BC7: the PS5 data of a texture against its Xbox pixels, every
+    /// uniquely matched block agrees); the 1-, 2- and 4-byte rows follow the same rule.
+    /// </summary>
+    private static readonly int[][] Ps5Patterns =
+    {
+      new[] { 1, 2, 3, 4, -1, -2, -3, -4, -5, 5, -6, 6, -7, 7, -8, 8 },
+      new[] { 0, 1, 2, 3, -1, -2, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8 },
+      new[] { 0, 0, 1, 2, -1, -2, -3, 3, -4, 4, -5, 5, -6, 6, -7, 7 },
+      new[] { 0, 0, 0, 1, -1, -2, 2, 3, -3, 4, -4, 5, -5, 6, -6, 7 },
+      new[] { 0, 0, 0, 0, -1, -2, 1, 2, -3, 3, -4, 4, -5, 5, -6, 6 },
+    };
 
     private static readonly int[][] Patterns =
     {
@@ -123,13 +139,16 @@ namespace RageLib.GtaVI.Textures
 
     public IReadOnlyList<TtpfTexture> Textures { get; }
 
+    /// <summary>The pool's file.</summary>
+    public string Path => _path;
+
     public static bool IsTtpfFile(string path)
     {
       try
       {
         using var fs = File.OpenRead(path);
         Span<byte> magic = stackalloc byte[4];
-        return fs.Read(magic) == 4 && magic.SequenceEqual("RDS5"u8);
+        return fs.Read(magic) == 4 && (magic.SequenceEqual("RDS5"u8) || magic.SequenceEqual("ETPF"u8));
       }
       catch (IOException) { return false; }
       catch (UnauthorizedAccessException) { return false; }
@@ -144,6 +163,8 @@ namespace RageLib.GtaVI.Textures
       if (fileSize < 256) throw new InvalidDataException("Truncated RDS5 header.");
       byte[] header = new byte[24];
       input.ReadExactly(header);
+      if (header.AsSpan(0, 4).SequenceEqual("ETPF"u8))
+        return OpenUncompressed(path, input, fileSize);
       if (!header.AsSpan(0, 4).SequenceEqual("RDS5"u8)) throw new InvalidDataException("Not a GTA VI texture pool (RDS5).");
       uint count = U32(header, 4);
       ulong sizeWord = U64(header, 8);
@@ -171,17 +192,38 @@ namespace RageLib.GtaVI.Textures
         chunks.Add(new Chunk(start, (int)packed, v, (int)size, codec, pad));
       }
 
+      uint alignmentWord = U32(header, 20);
+      long sourcePadding = (alignmentWord >> 28) * 256L;
+      if ((alignmentWord & 0x0FFFFFFF) != 0) throw new InvalidDataException("ETPF tables do not match the pool's data.");
+      return ReadCatalog(path, input, fileSize, virtualSize, chunks, etpf, false,
+        paddedMetadata => paddedMetadata == chunks[0].Virtual && checked(etpf + paddedMetadata + sourcePadding) == chunks[0].Source);
+    }
+
+    /// <summary>The PlayStation 5 build's pools: the ETPF catalog right at the start of the file (version 624; the
+    /// Xbox has 634 inside an RDS5 container) and the textures after it, stored as they are, at their offsets in
+    /// the file. The catalog's records have the Xbox layout. Served as runs of uncompressed chunks.</summary>
+    private static TtpfPool OpenUncompressed(string path, FileStream input, long fileSize)
+    {
+      const int Run = 256 * 1024;
+      var chunks = new List<Chunk>(checked((int)(fileSize / Run + 1)));
+      for (long at = 0; at < fileSize; at += Run)
+      {
+        int n = (int)Math.Min(Run, fileSize - at);
+        chunks.Add(new Chunk(at, n, at, n, 0, 0));
+      }
+      return ReadCatalog(path, input, fileSize, fileSize, chunks, 0, true, paddedMetadata => paddedMetadata <= fileSize);
+    }
+
+    private static TtpfPool ReadCatalog(string path, FileStream input, long fileSize, long virtualSize, List<Chunk> chunks,
+                                        long etpf, bool uncompressed, Func<long, bool> matchesData)
+    {
       input.Position = etpf;
       byte[] eh = new byte[16];
       input.ReadExactly(eh);
-      if (!eh.AsSpan(0, 4).SequenceEqual("ETPF"u8) || U32(eh, 4) != 634) throw new InvalidDataException("Unsupported ETPF catalog version.");
+      if (!eh.AsSpan(0, 4).SequenceEqual("ETPF"u8) || U32(eh, 4) is not (634 or 624)) throw new InvalidDataException("Unsupported ETPF catalog version.");
       int textures = checked((int)U32(eh, 8)), area = checked((int)U32(eh, 12));
       long metadataBytes = checked(16L + area + textures * 32L), paddedMetadata = Align(metadataBytes, 4096);
-      uint alignmentWord = U32(header, 20);
-      long sourcePadding = (alignmentWord >> 28) * 256L;
-      if (textures < 1 || textures > MaxTextures || area < textures * 16L || metadataBytes > MaxIndexBytes ||
-          (alignmentWord & 0x0FFFFFFF) != 0 || paddedMetadata != chunks[0].Virtual ||
-          checked(etpf + paddedMetadata + sourcePadding) != chunks[0].Source)
+      if (textures < 1 || textures > MaxTextures || area < textures * 16L || metadataBytes > MaxIndexBytes || !matchesData(paddedMetadata))
         throw new InvalidDataException("ETPF tables do not match the pool's data.");
       byte[] records = new byte[area];
       input.ReadExactly(records);
@@ -220,21 +262,26 @@ namespace RageLib.GtaVI.Textures
             if (candidate > baseOffset) { nextAllocation = candidate; break; }
           }
           long allocationSpan = nextAllocation - baseOffset;
+          // In an uncompressed (PS5) pool a texture may be followed by unused space up to the next one, so its
+          // layout only has to fit; the packed Xbox pools fill their allocations exactly.
+          if (uncompressed) allocationSpan = Math.Min(allocationSpan, MaxOutput);
+          bool Fits(long size) => uncompressed ? size <= allocationSpan : size == allocationSpan;
           if (allocationSpan < 1 || allocationSpan > MaxOutput) throw new NotSupportedException("Texture exceeds the 256 MB limit.");
           if (dimension == 1 && depth == 1)
           {
             bool supportedMode = auxiliaryMapping ? mode is 2 or 4 or 5 or 6 or 7 or 36 or 38 : mode is 0 or 1 or 2 or 32 or 34;
             if (!supportedMode) throw new NotSupportedException("This mip storage layout is not supported yet.");
             layout = SurfaceLayout(width, height, format, mips, (mode & 6) == 0 ? 65536 : 4096);
-            if (layout.Size != allocationSpan) throw new InvalidDataException("Texture size does not match its allocation.");
-            if (auxiliaryMapping && !ValidateCompactStreamingChunks(chunks, baseOffset, layout.Size, mode, nonTail, c >> 21, d))
+            if (!Fits(layout.Size)) throw new InvalidDataException("Texture size does not match its allocation.");
+            // (an uncompressed pool has no chunks of its own to check the streaming pages against)
+            if (auxiliaryMapping && !uncompressed && !ValidateCompactStreamingChunks(chunks, baseOffset, layout.Size, mode, nonTail, c >> 21, d))
               throw new NotSupportedException("This streamed mip layout is not supported yet.");
           }
           else if (dimension == 1 && depth > 1)
           {
             if (mode != 1 || auxiliaryMapping) throw new NotSupportedException("This texture array layout is not supported yet.");
             layout = ArrayLayout(width, height, depth, format, mips);
-            if (layout.Size != allocationSpan) throw new InvalidDataException("Texture array size does not match its allocation.");
+            if (!Fits(layout.Size)) throw new InvalidDataException("Texture array size does not match its allocation.");
           }
           else if (dimension == 2)
           {
@@ -243,7 +290,10 @@ namespace RageLib.GtaVI.Textures
             var faceLayout = SurfaceLayout(width, height, format, mips, 4096);
             int facesBytes = checked(faceLayout.Size * depth);
             int allocBytes = checked((int)allocationSpan);
-            if (!auxiliaryMapping || !ValidateCubemapStreamingChunks(chunks, baseOffset, allocBytes, nonTail, c >> 21, d, facesBytes, out int dataOffset))
+            int dataOffset = 0;
+            if (!auxiliaryMapping || (uncompressed
+                  ? !CubemapFacesOffset(c >> 21, d, nonTail, ref allocBytes, facesBytes, out dataOffset)
+                  : !ValidateCubemapStreamingChunks(chunks, baseOffset, allocBytes, nonTail, c >> 21, d, facesBytes, out dataOffset)))
               throw new NotSupportedException("This cube map layout is not supported yet.");
             layout = faceLayout with { Size = allocBytes, SliceBytes = faceLayout.Size, DataOffset = dataOffset };
           }
@@ -252,7 +302,7 @@ namespace RageLib.GtaVI.Textures
             if (mode != 2 || auxiliaryMapping || depth < 2 || mips != 1)
               throw new NotSupportedException("This volume texture layout is not supported yet.");
             layout = VolumeLayout(width, height, depth, format);
-            if (layout.Size != allocationSpan) throw new InvalidDataException("Volume texture size does not match its allocation.");
+            if (!Fits(layout.Size)) throw new InvalidDataException("Volume texture size does not match its allocation.");
           }
           else throw new NotSupportedException("This texture layout is not supported yet.");
 
@@ -295,7 +345,7 @@ namespace RageLib.GtaVI.Textures
           stored = ddsSize = 0;
           layout = null;
         }
-        layouts[i] = layout;
+        layouts[i] = uncompressed && layout != null ? layout with { Ps5Swizzle = true } : layout;
         string formatName = Rpf9TextureDictionary.FormatName(format);
         list.Add(new TtpfTexture
         {
@@ -508,6 +558,24 @@ namespace RageLib.GtaVI.Textures
       return true;
     }
 
+    /// <summary>Where the faces of a streamed cube map start in an uncompressed pool: after the pages of the
+    /// streaming groups before the last one (the last holds the faces).</summary>
+    private static bool CubemapFacesOffset(uint meta, uint streamFlags, int nonTail, ref int allocationSize, int facesBytes, out int dataOffset)
+    {
+      dataOffset = 0;
+      if ((streamFlags >> 9) != 0) return false;
+      Span<int> expectedPages = stackalloc int[4];
+      if (!TryDecodeChunkPages(meta, streamFlags, expectedPages, out int count) || count != nonTail + 1) return false;
+      int before = 0;
+      for (int k = 0; k < count - 1; k++) before += expectedPages[k] * 4096;
+      // the faces group may be padded (to 64 KB when large, as in the Xbox pools); what follows it is unused
+      int total = checked(before + Math.Max(expectedPages[count - 1] * 4096, facesBytes));
+      if (total > allocationSize) return false;
+      dataOffset = before;
+      allocationSize = total;
+      return true;
+    }
+
     private static int ChunkCodePages(int code) => code switch
     {
       >= 1 and <= 8 => code,
@@ -545,7 +613,8 @@ namespace RageLib.GtaVI.Textures
     private static int TiledOffset(Layout layout, Mip mip, int x, int y, int slice = 0)
     {
       int offset = checked(((y / layout.BlockHeight) * (mip.PaddedWidth / layout.BlockWidth) + x / layout.BlockWidth) * layout.TileBytes);
-      var pattern = (layout.Volume ? VolumePatterns : layout.TileBytes == 4096 ? FourKbPatterns : Patterns)[Log(layout.ElementBytes)];
+      var pattern = (layout.Volume ? VolumePatterns : layout.TileBytes == 4096 ? FourKbPatterns
+        : layout.Ps5Swizzle ? Ps5Patterns : Patterns)[Log(layout.ElementBytes)];
       for (int bit = 0; bit < pattern.Length; bit++)
       {
         int s = pattern[bit];

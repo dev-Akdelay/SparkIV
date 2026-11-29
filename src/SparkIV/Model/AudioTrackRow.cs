@@ -47,6 +47,14 @@ namespace SparkIV.WinUI.Model
     internal AudioRowKind RowKind { get; }
 
     public string Name => Track.Name;
+
+    // A recovered name that is not confirmed is shown in yellow when Settings → Names asks for it.
+    public bool IsNameMarked => Services.NameMarks.IsMarked(Track.NameConfidence);
+    public Visibility PlainNameVisibility => Services.NameMarks.PlainVisibility(Track.NameConfidence);
+    public Visibility MarkedNameVisibility => Services.NameMarks.MarkedVisibility(Track.NameConfidence);
+    public Windows.UI.Text.FontStyle MarkedNameStyle => Services.NameMarks.Style(Track.NameConfidence);
+    public string MarkedNameHint => Services.NameMarks.Hint(Track.NameConfidence);
+
     public string Channels { get; }
     public string DurationText => Track.Length > TimeSpan.Zero ? FormatLength(Track.Length) : "\u2013";
     public string RateText => Track.SamplesPerSecond > 0 ? Track.SamplesPerSecond.ToString("N0") + " Hz" : "\u2013";

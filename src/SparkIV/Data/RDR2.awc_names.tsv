@@ -1,0 +1,9 @@
+# RDR2 audio stream names the RDR2 names database lacks: hash<TAB>name<TAB>status (c confirmed, l likely, g guess).
+# A stream id is joaat(lower-case name) & 0x1FFFFFFF. From data/names/rdr2/audio.tsv (sources and evidence there).
+02ab7499	AMBUSH_WARNING_01	l
+054639e9	AMBUSH_WARNING_02	l
+1688dc6e	AMBUSH_WARNING_03	l
+19d16300	AMBUSH_WARNING_04	l
+0c1b0793	AMBUSH_WARNING_05	l
+01ee333c	AMBUSH_WARNING_06	l
+142dd7bb	AMBUSH_WARNING_07	l

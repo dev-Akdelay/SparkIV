@@ -33,6 +33,8 @@
     <PackageReference Include="BCnEncoder.Net" Version="2.3.0" />
     <!-- Pure-C# Opus decoder for GTA VI AWC audio (codec 0x0B); no native libopus needed. -->
     <PackageReference Include="Concentus" Version="2.2.2" />
+    <!-- Pure-C# Vorbis decoder (MIT) for RDR2 AWC audio (codec 0x08). -->
+    <PackageReference Include="NVorbis" Version="0.10.5" />
   </ItemGroup>
 
 </Project>

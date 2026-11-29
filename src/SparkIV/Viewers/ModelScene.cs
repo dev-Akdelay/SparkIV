@@ -39,7 +39,7 @@ namespace SparkIV.WinUI.Viewers
   /// A model (.wdr), model dictionary (.wdd) or fragment (.wft) prepared for the 3D view: every mesh as
   /// arrays for the graphics card, its materials, the textures they use as PNG, and the tree of parts.
   /// </summary>
-  public sealed class ModelScene
+  public sealed partial class ModelScene
   {
     private const string LodNames = "high|medium|low|very low";
 

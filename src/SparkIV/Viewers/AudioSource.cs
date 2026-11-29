@@ -46,6 +46,9 @@ namespace SparkIV.WinUI.Viewers
 
     /// <summary>Null if it can be played and exported as WAV, else why not.</summary>
     string? NotPlayable { get; }
+
+    /// <summary>How sure a recovered name is (marked in yellow when Settings → Names asks for it).</summary>
+    RageLib.Common.NameConfidence NameConfidence => RageLib.Common.NameConfidence.Sure;
   }
 
   /// <summary>
@@ -214,6 +217,8 @@ namespace SparkIV.WinUI.Viewers
 
     public AwcStream Stream { get; }
     public string Name => Stream.Name;
+    public RageLib.Common.NameConfidence NameConfidence =>
+      string.IsNullOrEmpty(Stream.KnownName) ? RageLib.Common.NameConfidence.Sure : Stream.NameConfidence;
     public TimeSpan Length => TimeSpan.FromSeconds(Math.Max(0, Stream.DurationSeconds));
     public int SamplesPerSecond => Stream.EffectiveSampleRate;
     public int ChannelCount => Math.Max(1, Stream.Channels);

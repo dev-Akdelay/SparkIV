@@ -46,7 +46,21 @@ namespace SparkIV.WinUI.Services
       if (!game.IsInstall(picked.Path))
       {
         return (null, picked.Path + " does not contain " +
-                      (game == Games.Episodes ? "EFLC.exe or the GTAIV.exe of the Complete Edition." : game.Executable + "."));
+                      (game == Games.Episodes ? "EFLC.exe or the GTAIV.exe of the Complete Edition."
+                       : game == Games.GtaVI ? RageLib.FileSystem.GtaVIFileSystem.ExecutableName + " (Xbox Series) or " +
+                                               RageLib.FileSystem.GtaVIFileSystem.Ps5ExecutableName + " (PlayStation 5)."
+                       : game.Executable + "."));
+      }
+      // GTA VI: the archives' keys are read from the game's executable. eboot.bin is every PlayStation game's
+      // name, so check that this one holds GTA VI's cipher data before taking the folder.
+      if (game == Games.GtaVI &&
+          RageLib.FileSystem.GtaVIFileSystem.GameExecutable(picked.Path) is string exe &&
+          !await Task.Run(() => RageLib.GtaVI.Pc.Rpf9Secrets.HasCipherData(exe)))
+      {
+        return (null, exe + " is not the executable of a supported GTA VI build: the data SparkIV reads the " +
+                      "archive keys from is missing. Choose the folder of the decrypted game (Xbox Series: " +
+                      RageLib.FileSystem.GtaVIFileSystem.ExecutableName + ", PlayStation 5: " +
+                      RageLib.FileSystem.GtaVIFileSystem.Ps5ExecutableName + ").");
       }
       AppSettings.SetGamePath(game.Id, platform, picked.Path);
       return (picked.Path, null);

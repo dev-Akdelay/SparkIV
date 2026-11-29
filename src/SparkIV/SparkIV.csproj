@@ -55,6 +55,22 @@
     <!-- Names for the hashes RDR2 stores instead of names: reditec/RAGE-StringsDatabase compiled with its
          build-sparkiv-database tool, Brotli-compressed; unpacked into the local app data on first use (Rdr2Support). -->
     <Content Include="Data\RDR2.sivs.br" CopyToOutputDirectory="PreserveNewest" />
+    <!-- GTA VI RPF9 member names ("hash<TAB>path", Brotli): names from the GTA6-StringsDatabase by the OpenVI-CE team
+         (used with written permission from i64_re; notice and licence in licenses\GTA6-StringsDatabase-*.txt) and
+         other name lists, resolved against the archives, plus names found by SparkIV contributors; loaded by
+         GtaVIFileSystem. -->
+    <Content Include="Data\GTAVI.names.tsv.br" CopyToOutputDirectory="PreserveNewest" />
+    <!-- GTA VI script names for the decompiler (methods, types, hashed literals), generated from data/names/gtavi/strings.tsv. -->
+    <Content Include="Data\GTAVI.script_names.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- GTA VI audio stream (AWC track) names, generated from data/names/gtavi/audio.tsv; used by AwcNames. -->
+    <Content Include="Data\GTAVI.awc_names.tsv" CopyToOutputDirectory="PreserveNewest" />
+    <!-- GTA VI native names with confidence and source (data/names/gtavi/natives.json, written by
+         tools/re/gtavi_script/usage/ship_natives.py); a user's natives.json overrides it (ScriptDisassemblerVI). -->
+    <Content Include="..\..\data\names\gtavi\natives.json" Link="Data\GTAVI.natives.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- GTA VI shader names (joaat matched against the game's shader database), data/names/gtavi/shaders.tsv; used by Rpf9ShaderNames. -->
+    <Content Include="..\..\data\names\gtavi\shaders.tsv" Link="Data\GTAVI.shaders.tsv" CopyToOutputDirectory="PreserveNewest" />
+    <!-- RDR2 audio stream names the RDR2 names database lacks, from data/names/rdr2/audio.tsv; used by AwcNames. -->
+    <Content Include="Data\RDR2.awc_names.tsv" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="Viewers\TextDocumentView.html" LogicalName="SparkIV.TextDocumentView.html" />
     <EmbeddedResource Include="Viewers\HexView.html" LogicalName="SparkIV.HexView.html" />
   </ItemGroup>

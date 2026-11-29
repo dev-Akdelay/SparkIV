@@ -27,6 +27,8 @@ using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
+using RageLib.Common;
+using SparkIV.WinUI.Services;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage.Pickers;
 
@@ -53,6 +55,46 @@ namespace SparkIV.WinUI.Viewers
     private int _lineCount = 1;
     private List<FunctionEntry> _functions = new List<FunctionEntry>();
     private bool _allFolded;
+    private NameMarkSet? _marks;
+
+    /// <summary>
+    /// The names that are not confirmed (identifiers, and the texts of string literals), for scripts whose names are
+    /// recovered from hashes. Those that occur in the text are shown in yellow when Settings → Names asks for it.
+    /// </summary>
+    public Func<(IReadOnlyDictionary<string, NameConfidence> identifiers, IReadOnlyDictionary<string, NameConfidence> strings)>? MarkSource { get; set; }
+
+    /// <summary>The marked names found in a text, by kind and confidence.</summary>
+    private sealed class NameMarkSet
+    {
+      public List<string> LikelyIds = new List<string>(), GuessIds = new List<string>();
+      public List<string> LikelyStrings = new List<string>(), GuessStrings = new List<string>();
+      public bool Any => LikelyIds.Count + GuessIds.Count + LikelyStrings.Count + GuessStrings.Count > 0;
+    }
+
+    private static readonly Regex MarkToken = new Regex(@"""((?:[^""\\\n]|\\.)*)""|[A-Za-z_][A-Za-z0-9_]*", RegexOptions.Compiled);
+
+    /// <summary>The names of <see cref="MarkSource"/> that occur in <paramref name="text"/> (runs off the UI thread).</summary>
+    private NameMarkSet? CollectMarks(string text)
+    {
+      if (MarkSource == null || !NameMarks.On) return null;
+      var (ids, strings) = MarkSource();
+      if (ids.Count == 0 && strings.Count == 0) return null;
+      var set = new NameMarkSet();
+      var seen = new HashSet<string>(StringComparer.Ordinal);
+      foreach (Match m in MarkToken.Matches(text))
+      {
+        bool isString = m.Groups[1].Success;
+        string token = isString ? m.Groups[1].Value : m.Value;
+        if (!seen.Add((isString ? "\"" : "") + token)) continue;
+        if (isString ? strings.TryGetValue(token, out var c) : ids.TryGetValue(token, out c))
+        {
+          var list = isString ? (c == NameConfidence.Guess ? set.GuessStrings : set.LikelyStrings)
+                              : (c == NameConfidence.Guess ? set.GuessIds : set.LikelyIds);
+          list.Add(token);
+        }
+      }
+      return set.Any ? set : null;
+    }
 
     private bool _started;
     private bool _pageReady;
@@ -128,9 +170,12 @@ namespace SparkIV.WinUI.Viewers
       }
     }
 
-    private void ShowText(string text)
+    private void ShowText(string text, NameMarkSet? marks = null)
     {
       _text = text;
+      _marks = marks;
+      NameLegend.Text = NameMarks.Legend;
+      NameLegend.Visibility = marks != null ? Visibility.Visible : Visibility.Collapsed;
       _lineCount = 1;
       for (int i = 0; i < text.Length; i++)
       {
@@ -150,6 +195,17 @@ namespace SparkIV.WinUI.Viewers
       if (_pageReady && !_textSent)
       {
         _textSent = true;
+        // The marks first: the page highlights the text with them.
+        Post(new
+        {
+          type = "marks",
+          likelyIds = _marks?.LikelyIds ?? new List<string>(),
+          guessIds = _marks?.GuessIds ?? new List<string>(),
+          likelyStrings = _marks?.LikelyStrings ?? new List<string>(),
+          guessStrings = _marks?.GuessStrings ?? new List<string>(),
+          likelyHint = NameMarks.Hint(NameConfidence.Likely),
+          guessHint = NameMarks.Hint(NameConfidence.Guess),
+        });
         Post(new { type = "text", text = _text, language = _language });
         if (_render == null || FormatBox.IsEnabled)
         {
@@ -183,7 +239,13 @@ namespace SparkIV.WinUI.Viewers
       FormatBox.IsEnabled = false;
       try
       {
-        ShowText(await Task.Run(() => _render(index)));
+        var render = _render;
+        var (text, marks) = await Task.Run(() =>
+        {
+          string t = render(index);
+          return (t, CollectMarks(t));
+        });
+        ShowText(text, marks);
       }
       catch (Exception ex)
       {

@@ -29,14 +29,17 @@ namespace SparkIV.WinUI
 {
   /// <summary>
   /// The changelog (CHANGELOG.md, shipped next to the program): all versions (Settings > About) or the part of one
-  /// version (after an update). Its "## " headings are the versions, its "- " lines their changes.
+  /// version (after an update). Its "## " headings are the versions, its "### " headings groups within a version,
+  /// its "> " lines notes (such as a warning) and its "- " lines the changes.
   /// </summary>
   internal static class ChangelogDialog
   {
+    private enum Kind { Change, Group, Note }
+
     private sealed class Section
     {
       public string Title = "";
-      public List<string> Items = new List<string>();
+      public List<(Kind Kind, string Text)> Items = new List<(Kind, string)>();
     }
 
     private static string FilePath => System.IO.Path.Combine(AppContext.BaseDirectory, "CHANGELOG.md");
@@ -51,7 +54,7 @@ namespace SparkIV.WinUI
       }
       catch (Exception ex)
       {
-        sections = new List<Section> { new Section { Title = "Could not read " + FilePath, Items = { ex.Message } } };
+        sections = new List<Section> { new Section { Title = "Could not read " + FilePath, Items = { (Kind.Note, ex.Message) } } };
       }
 
       string title = "Changelog";
@@ -75,9 +78,24 @@ namespace SparkIV.WinUI
           Margin = new Thickness(0, list.Children.Count == 0 ? 0 : 12, 0, 0),
           IsTextSelectionEnabled = true,
         });
-        foreach (string item in section.Items)
+        foreach (var (kind, text) in section.Items)
         {
-          list.Children.Add(new TextBlock { Text = "•  " + item, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+          var block = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+          if (kind == Kind.Change)
+          {
+            block.Text = "•  " + text;
+          }
+          else if (kind == Kind.Group)
+          {
+            block.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+            block.Margin = new Thickness(0, 6, 0, 0);
+          }
+          else
+          {
+            block.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+            block.Margin = new Thickness(0, 2, 0, 4);
+          }
+          list.Children.Add(block);
         }
       }
 
@@ -102,9 +120,21 @@ namespace SparkIV.WinUI
         {
           sections.Add(new Section { Title = Plain(line.Substring(3)) });
         }
-        else if (sections.Count > 0 && (line.StartsWith("- ", StringComparison.Ordinal) || line.StartsWith("* ", StringComparison.Ordinal)))
+        else if (sections.Count == 0)
         {
-          sections[sections.Count - 1].Items.Add(Plain(line.Substring(2)));
+          continue;
+        }
+        else if (line.StartsWith("- ", StringComparison.Ordinal) || line.StartsWith("* ", StringComparison.Ordinal))
+        {
+          sections[sections.Count - 1].Items.Add((Kind.Change, Plain(line.Substring(2))));
+        }
+        else if (line.StartsWith("### ", StringComparison.Ordinal))
+        {
+          sections[sections.Count - 1].Items.Add((Kind.Group, Plain(line.Substring(4))));
+        }
+        else if (line.StartsWith(">", StringComparison.Ordinal) && line.Length > 1)
+        {
+          sections[sections.Count - 1].Items.Add((Kind.Note, Plain(line.Substring(1))));
         }
       }
       return sections;

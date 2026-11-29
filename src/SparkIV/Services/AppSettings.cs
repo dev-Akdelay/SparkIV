@@ -46,6 +46,24 @@ namespace SparkIV.WinUI.Services
       public string? UpdateChannel { get; set; }
 
       public bool OfflineNoticeShown { get; set; }
+
+      // Off by default (since 0.9.0-alpha.9). A new key, so that the "true" earlier versions wrote as their default
+      // is not taken over; whoever wants the marks switches them on again in Settings → Names.
+      public bool MarkUnconfirmedNames { get; set; }
+    }
+
+    /// <summary>
+    /// Mark names recovered from hashes that are not confirmed (likely or guessed) in yellow, with a legend
+    /// (Services/NameMarks.cs). Off: every name looks the same.
+    /// </summary>
+    public static bool MarkUncertainNames
+    {
+      get => Load().MarkUnconfirmedNames;
+      set
+      {
+        Load().MarkUnconfirmedNames = value;
+        Save();
+      }
     }
 
     /// <summary>Whether the notice "offline modding only" was shown (once, at the first start).</summary>

@@ -59,6 +59,7 @@ namespace SparkIV.WinUI
       ShowBackupFolder();
       SeeThroughSwitch.IsOn = AppSettings.CutsceneSeeThroughLikeGame;
       SmoothEdgesSwitch.IsOn = AppSettings.SmoothEdges;
+      MarkNamesSwitch.IsOn = AppSettings.MarkUncertainNames;
       TextureFilterBox.SelectedIndex = AppSettings.TextureFilter switch { 0 => 0, 2 => 1, 4 => 2, 8 => 3, _ => 4 };
       VersionText.Text = "Installed: SparkIV " + Updates.CurrentVersion;
       ChannelBox.SelectedIndex = (int)Updates.Channel;
@@ -133,6 +134,9 @@ namespace SparkIV.WinUI
 
     private void SmoothEdgesSwitch_Toggled(object sender, RoutedEventArgs e) =>
       AppSettings.SmoothEdges = SmoothEdgesSwitch.IsOn;
+
+    private void MarkNamesSwitch_Toggled(object sender, RoutedEventArgs e) =>
+      AppSettings.MarkUncertainNames = MarkNamesSwitch.IsOn;
 
     private void TextureFilterBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {

@@ -44,8 +44,14 @@ namespace RageLib.GtaVI.Audio
   public enum AwcCodec : byte
   {
     Pcm = 0,
+    /// <summary>GTA VI (Xbox): 32-bit float PCM, little-endian (229 streams, core.system.rpf and others).</summary>
+    Float = 2,
     Adpcm = 4,
     Xma2 = 5,
+    /// <summary>GTA VI (PlayStation 5): MPEG-1 Layer III frames (the streams the Xbox build has as XMA2).</summary>
+    Mp3 = 7,
+    /// <summary>RDR2 (PC): Vorbis; its three header packets are in the format chunk.</summary>
+    Vorbis = 0x08,
     Opus = 0x0B,
   }
 
@@ -112,24 +118,35 @@ namespace RageLib.GtaVI.Audio
     public string Name => string.IsNullOrEmpty(KnownName) ? (Id == 0 ? "(multichannel source)" : $"0x{Id:X8}") : KnownName;
     public string KnownName { get; set; }
 
+    /// <summary>How sure <see cref="KnownName"/> is (the UI may mark names that are not sure).</summary>
+    public RageLib.Common.NameConfidence NameConfidence { get; set; }
+
     public string CodecName => Codec switch
     {
       AwcCodec.Pcm => "PCM",
+      AwcCodec.Float => "PCM float",
+      AwcCodec.Mp3 => "MP3",
       AwcCodec.Adpcm => "ADPCM",
       AwcCodec.Xma2 => "XMA2",
       AwcCodec.Opus => "Opus",
+      AwcCodec.Vorbis => "Vorbis",
       _ => $"codec 0x{(byte)Codec:X2}",
     };
+
+    /// <summary>For a Vorbis stream: its identification, comment and setup header packets (from the format
+    /// chunk); null if they were not found.</summary>
+    public byte[][] VorbisHeaders { get; init; }
 
     /// <summary>Opus always decodes at 48 kHz regardless of the stored sample rate.</summary>
     public int EffectiveSampleRate => Codec == AwcCodec.Opus ? 48000 : SampleRate;
 
     /// <summary>Whether this stream can be decoded to PCM for playback/WAV export
-    /// (Opus or PCM16, 1-2 channels, with data). The multichannel source row is not
+    /// (Opus, PCM16 or Vorbis with its headers, 1-2 channels, with data). The multichannel source row is not
     /// itself decodable - its channels are.</summary>
     public bool IsDecodable =>
-      !IsMultichannelSource && DataOffset >= 0 && DataSize > 0 &&
-      (Codec == AwcCodec.Opus || Codec == AwcCodec.Pcm) && Channels >= 1 && Channels <= 2;
+      !IsMultichannelSource && DataOffset >= 0 && DataSize > 0 && Channels >= 1 && Channels <= 2 &&
+      (Codec == AwcCodec.Opus || Codec == AwcCodec.Pcm || Codec == AwcCodec.Float || Codec == AwcCodec.Mp3 ||
+       Codec == AwcCodec.Xma2 && !IsStreamed || Codec == AwcCodec.Vorbis && VorbisHeaders != null && !IsStreamed);
 
     public double DurationSeconds => EffectiveSampleRate > 0 ? (double)Samples / EffectiveSampleRate : 0;
 
@@ -286,6 +303,7 @@ namespace RageLib.GtaVI.Audio
             Channels = channels == 0 ? 1 : channels,
             DataOffset = dataChunk?.Offset ?? -1,
             DataSize = dataChunk?.Size ?? 0,
+            VorbisHeaders = codec == AwcCodec.Vorbis ? ReadVorbisHeaders(data, fc) : null,
           });
         }
         else if (!musicChannelIds.Contains(ids[i]))
@@ -385,6 +403,25 @@ namespace RageLib.GtaVI.Audio
         channels = 1;
       }
       return (samples, rate, codec, channels);
+    }
+
+    // RDR2's Vorbis format chunk: 32 bytes as above (codec 8 at byte 28), then the three Vorbis header
+    // packets (identification "\x01vorbis", comment "\x03vorbis", setup "\x05vorbis"), each after its u32 length.
+    private static byte[][] ReadVorbisHeaders(byte[] data, AwcChunk c)
+    {
+      int p = c.Offset + 32, end = c.Offset + c.Size;
+      if (c.Offset < 0 || end > data.Length) return null;
+      var headers = new byte[3][];
+      for (int i = 0; i < 3; i++)
+      {
+        if (p + 4 > end) return null;
+        int len = (int)BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(p));
+        p += 4;
+        if (len < 7 || len > end - p || data[p] != (byte)(1 + 2 * i) || data[p + 1] != (byte)'v') return null;
+        headers[i] = data.AsSpan(p, len).ToArray();
+        p += len;
+      }
+      return headers;
     }
 
     // Multichannel / "music" chunk (type 0x48): blockCount, blockSize, channelCount

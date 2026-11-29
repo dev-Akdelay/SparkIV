@@ -140,6 +140,7 @@ namespace RageLib.Rdr2.Pc
           CompressedSize = (int)Math.Min(entry.DiskSize, int.MaxValue),
           IsCompressed = entry.Compressor != 0,
           ParentDirectory = parent,
+          SourceGame = "RDR2",
         };
         parent.AddObject(file);
         _entryOf[file] = index;

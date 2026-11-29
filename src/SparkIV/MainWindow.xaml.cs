@@ -1016,11 +1016,17 @@ namespace SparkIV.WinUI
       {
         StatusItems.Text = "";
         StatusSelection.Text = "";
+        NameLegend.Visibility = Visibility.Collapsed;
         return;
       }
 
       int count = _groups.Sum(g => g.Count);
       StatusItems.Text = count == 1 ? "1 item" : count + " items";
+
+      // The legend for the yellow names, while the list shows some.
+      bool marked = _groups.Any(g => g.Any(i => i.IsNameMarked));
+      NameLegend.Text = Services.NameMarks.Legend;
+      NameLegend.Visibility = marked ? Visibility.Visible : Visibility.Collapsed;
 
       var selected = FileList.SelectedItems.OfType<EntryItem>().ToList();
       if (selected.Count == 0)

@@ -77,7 +77,8 @@ namespace SparkIV.WinUI.Viewers
       ShadersTab.Header = "Shaders (" + _rows.Count.ToString("N0") + ")";
       InfoText.Text = shown.Count.ToString("N0") + " of " + _rows.Count.ToString("N0") + " shaders   ·   " +
                       string.Join(", ", _rows.GroupBy(r => r.Stage).Select(g => g.Count().ToString("N0") + " " + g.Key)) +
-                      "   ·   " + _database.Effects.Count.ToString("N0") + " effects   ·   DXBC containers with DXIL" +
+                      "   ·   " + _database.Effects.Count.ToString("N0") + " effects   ·   " +
+                      (_database.Shaders.Count > 0 && _database.Shaders[0].IsStored ? "PS5 AGC programs (sgaProg)" : "DXBC containers with DXIL") +
                       (_database.FromTables ? "" : "   ·   tables not read: shaders found by their marker, stages guessed from the names");
     }
 
@@ -131,7 +132,7 @@ namespace SparkIV.WinUI.Viewers
       if (shaders.Count == 1)
       {
         var shader = shaders[0];
-        string? path = await ViewerPages.PickSaveFileAsync(_context.Window, SafeName(shader.Name) + ".dxbc", ".dxbc");
+        string? path = await ViewerPages.PickSaveFileAsync(_context.Window, SafeName(shader.Name) + shader.ExportExtension, shader.ExportExtension);
         if (path == null)
         {
           return;
@@ -140,7 +141,9 @@ namespace SparkIV.WinUI.Viewers
         {
           byte[] data = shader.Unpack() ?? throw new InvalidDataException("The shader's packed data is corrupt.");
           await System.IO.File.WriteAllBytesAsync(path, data);
-          _context.ShowMessage("Exported", path + "   ·   DXBC container with DXIL (open it with dxc -dumpbin)", false);
+          _context.ShowMessage("Exported", path + (shader.IsStored
+            ? "   ·   PS5 AGC program (sgaProg: header and RDNA machine code)"
+            : "   ·   DXBC container with DXIL (open it with dxc -dumpbin)"), false);
         }
         catch (Exception ex)
         {
@@ -204,10 +207,10 @@ namespace SparkIV.WinUI.Viewers
         string dir = byStage ? Path.Combine(folder, shader.StageName) : folder;
         System.IO.Directory.CreateDirectory(dir);
         string name = SafeName(shader.Name);
-        string path = Path.Combine(dir, name + ".dxbc");
+        string path = Path.Combine(dir, name + shader.ExportExtension);
         for (int i = 2; !used.Add(path); i++)
         {
-          path = Path.Combine(dir, name + "~" + i + ".dxbc");
+          path = Path.Combine(dir, name + "~" + i + shader.ExportExtension);
         }
         byte[]? data = shader.Unpack();
         if (data == null)

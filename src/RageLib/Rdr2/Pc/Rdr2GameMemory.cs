@@ -99,7 +99,30 @@ namespace RageLib.Rdr2.Pc
     public static Rdr2Secrets LoadCached(string exePath, string cachePath = null)
     {
       cachePath ??= DefaultCachePath;
-      return Rdr2Secrets.LoadCache(cachePath, () => exePath != null && File.Exists(exePath) ? File.ReadAllBytes(exePath) : null);
+      var secrets = Rdr2Secrets.LoadCache(cachePath, () => exePath != null && File.Exists(exePath) ? File.ReadAllBytes(exePath) : null);
+      return secrets == null ? null : CompleteFromExe(secrets, exePath, cachePath);
+    }
+
+    /// <summary>
+    /// A cache without an extra key RDR2.exe holds in plain form (0xC0; caches from before 2026-11-28 never
+    /// looked for it) gets it from the exe once and is saved again. A side file remembers which exe was searched,
+    /// so a key the exe does not have costs no search on every start.
+    /// </summary>
+    private static Rdr2Secrets CompleteFromExe(Rdr2Secrets secrets, string exePath, string cachePath)
+    {
+      if (!secrets.MissingExtraKeys().GetEnumerator().MoveNext() || exePath == null || !File.Exists(exePath)) return secrets;
+      string marker = cachePath + ".exescan";
+      try
+      {
+        var info = new FileInfo(exePath);
+        string stamp = info.Length + ":" + info.LastWriteTimeUtc.Ticks;
+        if (File.Exists(marker) && File.ReadAllText(marker) == stamp) return secrets;
+        var completed = WithExeKeys(secrets, exePath, null);
+        if (completed.KeyCount > secrets.KeyCount) completed.SaveCache(cachePath);
+        File.WriteAllText(marker, stamp);
+        return completed;
+      }
+      catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return secrets; }
     }
 
     /// <summary>
@@ -136,21 +159,26 @@ namespace RageLib.Rdr2.Pc
             ScanRegions(h, regions, scan, image => (keys: true, cipher: image), progress, 0, 1, cancel);
             log($"keys found: {scan.KeysFound} of {scan.KeyTotal}; cipher tables found: {scan.CipherFound} ({watch.ElapsedMilliseconds} ms)");
             if (scan.KeysFound == 0) continue;
-            if (scan.KeysFound < scan.KeyTotal)
-              throw new InvalidDataException($"Only {scan.KeysFound} of {scan.KeyTotal} keys were found in the game's memory. Wait until the story mode has fully loaded, then try again.");
-            if (scan.CipherFound) return scan.Build();
+            // The 163 base keys are needed; the extras (0xC0, 0xC5, 0xC6 - 0xC6 is the script archives' key) are
+            // taken when the game holds them, else kept from an earlier setup's cache.
+            if (scan.BaseKeysFound < Rdr2Secrets.BaseKeyCount)
+              throw new InvalidDataException($"Only {scan.BaseKeysFound} of {Rdr2Secrets.BaseKeyCount} keys were found in the game's memory. Wait until the story mode has fully loaded, then try again.");
+            var missing = scan.MissingExtraTags;
+            if (missing.Count > 0)
+              log("extra keys not in the game's memory: " + string.Join(", ", missing.ConvertAll(t => "0x" + t.ToString("X2"))));
+            if (scan.CipherFound) return WithEarlierKeys(scan.Build(), exePath, log);
 
             // The tables were not in the image: RDR2.exe on disk has them, else the rest of the memory (slow).
             if (exePath != null && File.Exists(exePath))
             {
-              try { return scan.Build(File.ReadAllBytes(exePath)); }
+              try { return WithEarlierKeys(scan.Build(File.ReadAllBytes(exePath)), exePath, log); }
               catch (InvalidDataException) { log("RDR2.exe has no cipher tables (incomplete download?)"); }
             }
             ScanRegions(h, regions, scan, image => (keys: false, cipher: !image), progress, 0, 1, cancel);
             log($"cipher tables found: {scan.CipherFound} ({watch.ElapsedMilliseconds} ms)");
             if (!scan.CipherFound)
               throw new InvalidDataException("The cipher tables were found neither in the game's memory nor in RDR2.exe.");
-            return scan.Build();
+            return WithEarlierKeys(scan.Build(), exePath, log);
           }
           finally
           {
@@ -163,6 +191,31 @@ namespace RageLib.Rdr2.Pc
         foreach (var p in procs) p.Dispose();
       }
       throw new InvalidDataException("The game is running, but its keys were not found in its memory. Wait until the story mode has fully loaded, then try again.");
+    }
+
+    /// <summary>Adds the keys an earlier setup cached for tags this read did not find (an extra key the game held
+    /// then but not now).</summary>
+    private static Rdr2Secrets WithEarlierKeys(Rdr2Secrets secrets, string exePath, Action<string> log)
+    {
+      Rdr2Secrets earlier = null;
+      try { earlier = LoadCached(exePath); }
+      catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException) { }
+      var merged = secrets.WithMissingKeysFrom(earlier);
+      if (merged.KeyCount > secrets.KeyCount) log($"kept {merged.KeyCount - secrets.KeyCount} key(s) from the earlier setup");
+      return WithExeKeys(merged, exePath, log);
+    }
+
+    /// <summary>Adds extra keys that RDR2.exe holds in plain form (0xC0) when the secrets lack one.</summary>
+    private static Rdr2Secrets WithExeKeys(Rdr2Secrets secrets, string exePath, Action<string> log)
+    {
+      if (!secrets.MissingExtraKeys().GetEnumerator().MoveNext() || exePath == null || !File.Exists(exePath)) return secrets;
+      try
+      {
+        var withExe = secrets.WithKeysFrom(File.ReadAllBytes(exePath));
+        if (withExe.KeyCount > secrets.KeyCount) log?.Invoke($"took {withExe.KeyCount - secrets.KeyCount} key(s) from RDR2.exe");
+        return withExe;
+      }
+      catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return secrets; }
     }
 
     private const uint MEM_IMAGE = 0x1000000;

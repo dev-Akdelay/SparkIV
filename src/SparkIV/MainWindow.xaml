@@ -208,7 +208,12 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Orientation="Horizontal" Spacing="10" Padding="8,0">
                                         <FontIcon Glyph="{x:Bind Glyph}" FontSize="16" />
-                                        <TextBlock Text="{x:Bind Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{x:Bind Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                   Visibility="{x:Bind PlainNameVisibility}" />
+                                        <!-- A recovered name that is not confirmed (Settings → Names) -->
+                                        <TextBlock Text="{x:Bind Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                   Visibility="{x:Bind MarkedNameVisibility}" FontStyle="{x:Bind MarkedNameStyle}"
+                                                   Foreground="{ThemeResource UncertainNameBrush}" ToolTipService.ToolTip="{x:Bind MarkedNameHint}" />
                                         <!-- Changed, not saved yet -->
                                         <Border Visibility="{x:Bind UnsavedVisibility}" VerticalAlignment="Center" Padding="6,0,6,1" CornerRadius="8"
                                                 Background="{ThemeResource AccentFillColorDefaultBrush}"
@@ -263,8 +268,13 @@
             </Grid.ColumnDefinitions>
             <TextBlock x:Name="StatusItems" Style="{StaticResource CaptionTextBlockStyle}" />
             <TextBlock x:Name="StatusSelection" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}"
-                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            <ProgressRing x:Name="Busy" Grid.Column="2" Width="16" Height="16" IsActive="False" />
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12">
+                <!-- What the yellow names in the list mean (shown while the list has some) -->
+                <TextBlock x:Name="NameLegend" Visibility="Collapsed" Style="{StaticResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource UncertainNameBrush}" VerticalAlignment="Center" />
+                <ProgressRing x:Name="Busy" Width="16" Height="16" IsActive="False" />
+            </StackPanel>
         </Grid>
     </Grid>
 </Window>
