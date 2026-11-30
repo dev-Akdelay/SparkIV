@@ -227,6 +227,18 @@ VM model:
    result code gives (`{?, ?, ?, ?, call()}`), 236 calls of `story000` into `shared` at offsets that are no function
    start there, and unreachable blocks (759 slots, dead code).
 
+10. Early exits as blocks (2026-11-30, evening). The jumps left to a label further down the same block, mostly early
+    returns of inlined functions whose tail is too long to copy, become breaks out of a block around them:
+    `do { …; if (c) break; …; break; … } while (false);`. Refused when a jump sits in a loop or switch of the block,
+    when a break or continue of the block belongs to an enclosing loop or switch, or when a label inside is reached
+    from outside (`SPARKIV_NO_BLOCK_BREAKS=1` turns it off). Gotos 92,021 → 78,319, labels 42,024 → 32,344; 97.7 %
+    of the functions without goto. Left: jumps out of loops to beyond the code after them, and jumps into or
+    across blocks.
+
+    **A full control-flow-graph structurer** (regions from dominators, as in "No More Gotos") would replace the text
+    passes and handle the rest systematically; not done yet. `tools/DecompilerCheck` (cases + whole-script checks) is
+    the safety net for it.
+
    **Known issue (older than these passes):** in 9 functions a switch case jumps to a loop's continue point
    (`case 0: case 9: goto L_04BC33;` in 00250 func_2194). The structuring phase removes that label but prints the
    jump instead of `continue;`. A structural check is in the scratch tooling (`decvalid.py`). `SPARKIV_NO_GOTO_PASSES=1` turns the

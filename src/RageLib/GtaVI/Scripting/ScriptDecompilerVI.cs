@@ -1122,6 +1122,8 @@ namespace RageLib.GtaVI.Scripting
         }
         // labels nothing jumps to any more
         RemoveUnusedLabels(lines);
+        // the jumps left to a label further down the same block: breaks out of a block around them
+        if (!NoBlockBreaks && BlockBreaks(lines)) RemoveUnusedLabels(lines);
         // values merged into one temporary by if/else: x = c ? a : b
         if (!NoChoicePasses)
         {
@@ -1436,6 +1438,7 @@ namespace RageLib.GtaVI.Scripting
     // passes, without the merged-value passes (ValueSinks, SinkTail, LoopValueBreak, AssignChoices)
     internal static bool NoGotoPasses = Environment.GetEnvironmentVariable("SPARKIV_NO_GOTO_PASSES") == "1";
     internal static bool NoChoicePasses = Environment.GetEnvironmentVariable("SPARKIV_NO_VALUE_PASSES") == "1";
+    internal static bool NoBlockBreaks = Environment.GetEnvironmentVariable("SPARKIV_NO_BLOCK_BREAKS") == "1";
 
     /// <summary>The text passes on one function's text (tests).</summary>
     internal static string RunTextPasses(string text) => InlineTemps(text.Replace("\r\n", "\n"));
@@ -2330,6 +2333,85 @@ namespace RageLib.GtaVI.Scripting
       }
       RemoveUnusedLabels(lines);
       return true;
+    }
+
+    /// <summary>
+    /// The jumps left to a label J further down in the same block (early exits, mostly of inlined functions whose tail
+    /// is too long to copy) become breaks out of a block around them:
+    ///   S1; ... if (c) goto J; ... goto J; ... Sn;  J:   ->   do { S1; ... if (c) break; ... break; ... Sn; } while (false);
+    /// The block starts with the statement that holds the first jump. Refused when a jump sits inside a loop or switch
+    /// of the block (its break would leave that), when a break or continue in the block belongs to an enclosing loop
+    /// or switch (it would now leave the block), or when a label inside is reached from outside.
+    /// </summary>
+    private static bool BlockBreaks(List<string> lines)
+    {
+      static int Ind(string l) => l.Length - l.TrimStart().Length;
+      bool changed = false;
+      for (int j = 0; j < lines.Count; j++)
+      {
+        var lm = LabelLine.Match(lines[j]);
+        if (!lm.Success) continue;
+        string label = lm.Groups[1].Value;
+        int bi = Ind(lines[j]) + 2;
+        string jump = "goto " + label + ";";
+        // all jumps to J: before it, in its block
+        int first = -1; bool ok = true;
+        for (int k = 0; k < lines.Count && ok; k++)
+        {
+          if (!lines[k].Contains(jump)) continue;
+          if (k > j) { ok = false; break; }
+          if (first < 0) first = k;
+        }
+        if (!ok || first < 0) continue;
+        // the statement at the block's level that holds the first jump
+        int s = first;
+        while (s > 0 && (Ind(lines[s]) > bi || lines[s].Trim().Length == 0 || lines[s].Trim() == "{" || lines[s].Trim() == "}" || IsElse(lines[s])))
+        {
+          if (Ind(lines[s]) < bi) break;
+          s--;
+        }
+        if (Ind(lines[s]) != bi || lines[s].Trim() == "}" || IsElse(lines[s]) || LabelLine.IsMatch(lines[s])) continue;
+        // everything up to J stays in the block; no other label inside is reached from outside
+        var inner = new HashSet<string>();
+        for (int k = s; k < j && ok; k++)
+        {
+          string t = lines[k].Trim();
+          if (t.Length == 0) continue;
+          var il = LabelLine.Match(lines[k]);
+          if (il.Success) { if (Ind(lines[k]) < bi - 2) ok = false; else inner.Add(il.Groups[1].Value); continue; }
+          if (Ind(lines[k]) < bi) ok = false;
+        }
+        if (!ok) continue;
+        if (inner.Count > 0)
+          for (int k = 0; k < lines.Count && ok; k++)
+          {
+            if (k >= s && k < j) continue;
+            foreach (System.Text.RegularExpressions.Match gm in System.Text.RegularExpressions.Regex.Matches(lines[k], @"goto (L_[0-9A-F]+);"))
+              if (inner.Contains(gm.Groups[1].Value)) ok = false;
+          }
+        if (!ok) continue;
+        // breaks and continues keep their loops; the jumps are not inside a loop or switch of the block
+        var region = lines.GetRange(s, j - s);
+        for (int k = 0; k < region.Count && ok; k++)
+        {
+          if (LeavesRange(lines, s, s + k)) ok = false;
+          else if (region[k].Contains(jump) && InsideLoopOrSwitch(region, k)) ok = false;
+        }
+        if (!ok) continue;
+        string pad = new string(' ', bi);
+        var outL = new List<string> { pad + "do", pad + "{" };
+        foreach (var l in region)
+        {
+          string x = l.Replace(jump, "break;");
+          outL.Add(x.Trim().Length == 0 ? "" : "    " + x);
+        }
+        outL.Add(pad + "} while (false);");
+        lines.RemoveRange(s, j - s + 1);   // the label goes: nothing else jumps to it
+        lines.InsertRange(s, outL);
+        changed = true;
+        j = s + outL.Count - 1;
+      }
+      return changed;
     }
 
     private static readonly System.Text.RegularExpressions.Regex HashTreeNode =

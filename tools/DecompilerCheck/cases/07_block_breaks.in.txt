@@ -1,0 +1,78 @@
+// earlyExits @ 000000
+void earlyExits(arg0)
+{
+    a0();
+    if (arg0->a)
+    {
+        a1();
+        if (arg0->b)
+        {
+            if (arg0->c) goto L_000080;
+            a2();
+            a3();
+            a4();
+            a5();
+            a6();
+            goto L_000080;
+        }
+    }
+    a7();
+    a8();
+    a9();
+    a10();
+    a11();
+  L_000080:
+    after1();
+    after2();
+    after3();
+    after4();
+    return;
+}
+
+// continueStaysInLoop @ 000100
+void continueStaysInLoop(arg0)
+{
+    while (arg0->x)
+    {
+        if (arg0->a)
+        {
+            if (arg0->b) goto L_000180;
+            if (arg0->d) continue;
+            a2();
+            a3();
+            a4();
+            a5();
+        }
+        a7();
+        a8();
+        a9();
+        a10();
+      L_000180:
+        after1();
+        after2();
+        after3();
+        after4();
+    }
+    return;
+}
+
+// jumpFromInnerLoopStays @ 000200
+void jumpFromInnerLoopStays(arg0)
+{
+    a0();
+    while (arg0->x)
+    {
+        if (arg0->b) goto L_000280;
+        step();
+    }
+    a7();
+    a8();
+    a9();
+    a10();
+  L_000280:
+    after1();
+    after2();
+    after3();
+    after4();
+    return;
+}
