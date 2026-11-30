@@ -655,7 +655,8 @@ namespace RageLib.FileSystem
       if (head[0] == 'A' && head[1] == 'D' && head[2] == 'A' && head[3] == 'T') return new Sniff(".awc", "audio bank (ADAT)", true);
       if (head[0] == 'K' && head[1] == 'B' && head[2] == '2') return new Sniff(".bk2", "Bink 2 video", true);
       if (head[0] == 'B' && head[1] == 'I' && head[2] == 'K') return new Sniff(".bik", "Bink video", true);
-      if (head[0] == 'S' && head[1] == 'G' && head[2] == 'D' && head[3] == '5') return new Sniff(".sgd5", "shader database (SGD5)", true);
+      // the game names its shader databases .fxdb (shaders/v2/fxdb/sga_xbsx_final.fxdb); "SGD5" is their format
+      if (head[0] == 'S' && head[1] == 'G' && head[2] == 'D' && head[3] == '5') return new Sniff(".fxdb", "shader database (SGD5)", true);
 
       if (!e.IsResource && IsZlibHeader(head[0], head[1]))
       {

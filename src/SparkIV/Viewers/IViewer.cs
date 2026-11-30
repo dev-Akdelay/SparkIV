@@ -131,8 +131,10 @@ namespace SparkIV.WinUI.Viewers
       ByExtension[".gxt"] = texts;
       ByExtension[".zldbmt"] = texts;
       ByExtension[".pldbmt"] = texts;
-      // GTA VI's shader databases (members whose first bytes are "SGD5", in shaders.rpf).
-      ByExtension[".sgd5"] = new ShaderDatabaseViewer();
+      // GTA VI's shader databases (.fxdb in shaders.rpf, format "SGD5"; .sgd5 = files exported by 0.9.0-alpha.8/9).
+      var shaderDatabases = new ShaderDatabaseViewer();
+      ByExtension[".fxdb"] = shaderDatabases;
+      ByExtension[".sgd5"] = shaderDatabases;
       ByExtension[".whm"] = new WebPageViewer();
       ByExtension[".wad"] = new AnimationViewer();
       // The viewers that only know GTA IV (PC)'s formats and rules (cutscenes, collision). Another game or
