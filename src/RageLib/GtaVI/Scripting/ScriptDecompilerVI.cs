@@ -1165,6 +1165,8 @@ namespace RageLib.GtaVI.Scripting
         if (!lines[i].Contains("memset(&")) continue;
         lines[i] = MemsetZero.Replace(lines[i], "$1$2 = {};");
       }
+      // locals named after the native that sets them (ped77, coords80)
+      if (!NoLocalNames) NameLocals(lines);
       return string.Join("\n", lines);
     }
 
@@ -1439,6 +1441,7 @@ namespace RageLib.GtaVI.Scripting
     internal static bool NoGotoPasses = Environment.GetEnvironmentVariable("SPARKIV_NO_GOTO_PASSES") == "1";
     internal static bool NoChoicePasses = Environment.GetEnvironmentVariable("SPARKIV_NO_VALUE_PASSES") == "1";
     internal static bool NoBlockBreaks = Environment.GetEnvironmentVariable("SPARKIV_NO_BLOCK_BREAKS") == "1";
+    internal static bool NoLocalNames = Environment.GetEnvironmentVariable("SPARKIV_NO_LOCAL_NAMES") == "1";
 
     /// <summary>The text passes on one function's text (tests).</summary>
     internal static string RunTextPasses(string text) => InlineTemps(text.Replace("\r\n", "\n"));
@@ -2413,6 +2416,120 @@ namespace RageLib.GtaVI.Scripting
       }
       return changed;
     }
+
+    /// <summary>
+    /// Locals set once from a named native get a name from it, with their number kept:
+    /// local80 = ENTITY::GET_ENTITY_COORDS(...)  ->  coords80; local77[2] = SCRIPT::_GET_PED_BY_NAME(...)  ->  ped77.
+    /// A two-slot value (a handle) passed as "local77, local78" is one argument then: ped77 (when the second slot is
+    /// used nowhere else).
+    /// </summary>
+    private static void NameLocals(List<string> lines)
+    {
+      // one function at a time (local numbers start again in each)
+      var starts = new List<int>();
+      for (int i = 0; i < lines.Count; i++)
+        if (lines[i].StartsWith("// ", StringComparison.Ordinal) && lines[i].Contains(" @ ")) starts.Add(i);
+      if (starts.Count <= 1) { NameLocalsIn(lines); return; }
+      var result = new List<string>(lines.Count);
+      if (starts[0] > 0) result.AddRange(lines.GetRange(0, starts[0]));
+      for (int k = 0; k < starts.Count; k++)
+      {
+        int end = k + 1 < starts.Count ? starts[k + 1] : lines.Count;
+        var part = lines.GetRange(starts[k], end - starts[k]);
+        NameLocalsIn(part);
+        result.AddRange(part);
+      }
+      lines.Clear();
+      lines.AddRange(result);
+    }
+
+    private static void NameLocalsIn(List<string> lines)
+    {
+      var defCount = new Dictionary<string, int>(StringComparer.Ordinal);
+      var fromCall = new Dictionary<string, (string name, int slots)>(StringComparer.Ordinal);
+      foreach (var l in lines)
+      {
+        if (!l.Contains("local")) continue;
+        // every write to a local (also of a part of it, an increment, or its address handed out) counts
+        foreach (System.Text.RegularExpressions.Match d in LocalDef.Matches(l))
+        {
+          string v = d.Groups[1].Success ? d.Groups[1].Value : d.Groups[2].Success ? d.Groups[2].Value : d.Groups[3].Value;
+          defCount[v] = (defCount.TryGetValue(v, out int c) ? c : 0) + (d.Groups[3].Success ? 99 : 1);
+        }
+        var call = CallDef.Match(l);
+        if (call.Success)
+        {
+          string? n = NameFromNative(call.Groups[3].Value);
+          if (n != null) fromCall[call.Groups[1].Value] = (n, call.Groups[2].Success ? int.Parse(call.Groups[2].Value, CultureInfo.InvariantCulture) : 1);
+        }
+      }
+      if (fromCall.Count == 0) return;
+      string all = string.Join("\n", lines);
+      var rename = new Dictionary<string, string>(StringComparer.Ordinal);
+      foreach (var kv in fromCall)
+      {
+        if (defCount[kv.Key] != 1) continue;
+        int num = int.Parse(kv.Key.Substring(5), CultureInfo.InvariantCulture);
+        rename[kv.Key] = kv.Value.name + num.ToString(CultureInfo.InvariantCulture);
+        // the second slot of a two-slot value: "localA, localB" -> "name" when localB is used nowhere else
+        if (kv.Value.slots == 2)
+        {
+          string second = "local" + (num + 1).ToString(CultureInfo.InvariantCulture);
+          int alone = System.Text.RegularExpressions.Regex.Matches(all, @"\b" + second + @"\b").Count;
+          int paired = System.Text.RegularExpressions.Regex.Matches(all, @"\b" + kv.Key + ", " + second + @"\b").Count;
+          if (alone > 0 && alone == paired && !defCount.ContainsKey(second))
+            for (int i = 0; i < lines.Count; i++)
+              if (lines[i].Contains(second))
+                lines[i] = System.Text.RegularExpressions.Regex.Replace(lines[i], @"\b" + kv.Key + ", " + second + @"\b", kv.Key);
+        }
+      }
+      if (rename.Count == 0) return;
+      for (int i = 0; i < lines.Count; i++)
+      {
+        if (!lines[i].Contains("local")) continue;
+        lines[i] = LocalRef.Replace(lines[i], m => rename.TryGetValue(m.Value, out var r) ? r : m.Value);
+      }
+    }
+
+    /// <summary>
+    /// A local's name from the native that sets it: GET_ENTITY_COORDS -> coords, _GET_PED_BY_NAME -> ped,
+    /// PLAYER_PED_ID -> playerPed, IS_ENTITY_DEAD -> isEntityDead. Null for natives without a name.
+    /// </summary>
+    private static string? NameFromNative(string callee)
+    {
+      int ns = callee.IndexOf("::", StringComparison.Ordinal);
+      if (ns < 0) return callee == "vec3" ? "vec" : callee == "joaat" ? "hash" : null;
+      string n = callee.Substring(ns + 2).TrimStart('_');
+      if (n.StartsWith("0x", StringComparison.Ordinal) || n.Length == 0) return null;
+      if (KnownLocalNames.TryGetValue(n, out var known)) return known;
+      if (n.StartsWith("GET_", StringComparison.Ordinal)) n = n.Substring(4);
+      else if (n.StartsWith("CREATE_", StringComparison.Ordinal)) n = n.Substring(7);
+      foreach (var suffix in new[] { "_BY_NAME", "_BY_HASH", "_INDEX", "_ID" })
+        if (n.EndsWith(suffix, StringComparison.Ordinal) && n.Length > suffix.Length) n = n.Substring(0, n.Length - suffix.Length);
+      var parts = n.ToLowerInvariant().Split('_', StringSplitOptions.RemoveEmptyEntries);
+      if (parts.Length == 0 || parts.Length > 4) return null;
+      var sb = new StringBuilder(parts[0]);
+      for (int i = 1; i < parts.Length; i++) sb.Append(char.ToUpperInvariant(parts[i][0])).Append(parts[i], 1, parts[i].Length - 1);
+      string name = sb.ToString();
+      return char.IsLetter(name[0]) ? name : null;
+    }
+
+    private static readonly Dictionary<string, string> KnownLocalNames = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+      ["GET_PED_BY_NAME"] = "ped", ["GET_PERSCHAR_PED_BY_NAME"] = "ped", ["PLAYER_PED_ID"] = "playerPed",
+      ["GET_VEHICLE_BY_NAME"] = "vehicle", ["GET_VEHICLE_PED_IS_IN"] = "vehicle", ["GET_ENTITY_COORDS"] = "coords",
+      ["GET_PROP_BY_NAME"] = "prop", ["GET_VOLUME_BY_NAME"] = "volume", ["GET_AREA_BY_NAME"] = "area",
+      ["GET_LIST_BY_NAME"] = "list", ["GET_SCRIPT_TASK_STATUS"] = "taskStatus", ["GET_HASH_OF_THREAD"] = "threadHash",
+      ["GET_TYPE_HANDLE"] = "typeHandle", ["GET_ENTITY_MODEL"] = "model",
+    };
+
+    // a write: "local5 = ", "local5[2] = ", "local5.m_0 |= ", "local5++" (group 1), "++local5" (group 2), "&local5" (group 3)
+    private static readonly System.Text.RegularExpressions.Regex LocalDef =
+      new System.Text.RegularExpressions.Regex(@"\b(local\d+)(?:\[\d+\]|\.\w+)*\s*(?:=(?!=)|\+=|-=|\*=|/=|%=|\|=|&=|\^=|<<=|>>=|\+\+|--)|(?:\+\+|--)(local\d+)\b|&(local\d+)\b");
+    private static readonly System.Text.RegularExpressions.Regex CallDef =
+      new System.Text.RegularExpressions.Regex(@"^\s*(local\d+)(?:\[(\d+)\])? = ([A-Za-z_][\w]*(?:::[A-Za-z_][\w]*)?)\(");
+    private static readonly System.Text.RegularExpressions.Regex LocalRef =
+      new System.Text.RegularExpressions.Regex(@"\blocal\d+\b");
 
     private static readonly System.Text.RegularExpressions.Regex HashTreeNode =
       new System.Text.RegularExpressions.Regex(@"^if \(\w+ (?:<=|!=|==) (?:-?0x[0-9A-F]+|-?\d+|joaat\(""[^""]*""\))(?: && \w+ != (?:-?0x[0-9A-F]+|-?\d+|joaat\(""[^""]*""\)))*\)$");

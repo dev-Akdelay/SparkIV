@@ -1,0 +1,27 @@
+// localNames @ 000000
+void localNames(arg0)
+{
+    ped0[2] = SCRIPT::_GET_PED_BY_NAME(0x1234);
+    coords2 = ENTITY::GET_ENTITY_COORDS(ped0, 0);
+    playerPed3[2] = PLAYER::PLAYER_PED_ID();
+    TASK::TASK_LOOK_AT_ENTITY(playerPed3, ped0, -1);
+    use(coords2, playerPed3);
+    return;
+}
+
+// notRenamed @ 000100
+void notRenamed(arg0)
+{
+    local0 = ENTITY::GET_ENTITY_HEADING(arg0, 0);
+    if (arg0->a)
+    {
+        local0 = 0;
+    }
+    vehicle1[2] = SCRIPT::_GET_VEHICLE_BY_NAME(0x99);
+    VEHICLE::SET_VEHICLE_DOORS_LOCKED(vehicle1, local2, 2);
+    keep(local2);
+    local3 = MISC::_GET_SOMETHING();
+    fill(&local3);
+    use(local0, local3);
+    return;
+}

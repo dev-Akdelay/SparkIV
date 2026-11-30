@@ -235,6 +235,14 @@ VM model:
     of the functions without goto. Left: jumps out of loops to beyond the code after them, and jumps into or
     across blocks.
 
+11. Local names (2026-11-30, evening). A local set once from a named native is named after it, its number kept:
+    `local80 = ENTITY::GET_ENTITY_COORDS(...)` → `coords80`, `_GET_PED_BY_NAME` → `ped`, `PLAYER_PED_ID` →
+    `playerPed`, `GET_X_BY_NAME` → `x`, `IS_X` → `isX`. A two-slot value passed as `local77, local78` is one argument
+    then (`GET_ENTITY_COORDS(ped77, 0)`) when the second slot is used nowhere else. Not for locals written more than
+    once, written in part elsewhere or whose address is handed out. About 576,000 references in the story scripts
+    (8.5 % of the local references) carry a name now (`SPARKIV_NO_LOCAL_NAMES=1` turns it off). Field names have no
+    source: the scripts only hold offsets.
+
     **A full control-flow-graph structurer** (regions from dominators, as in "No More Gotos") would replace the text
     passes and handle the rest systematically; not done yet. `tools/DecompilerCheck` (cases + whole-script checks) is
     the safety net for it.
