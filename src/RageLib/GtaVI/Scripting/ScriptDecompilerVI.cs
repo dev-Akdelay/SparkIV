@@ -947,6 +947,7 @@ namespace RageLib.GtaVI.Scripting
             if (TailDuplicate(lines)) any = true;
           }
           for (int round = 0; round < 8 && IfGotos(lines); round++) any = true;
+          if (hasGoto && BottomTestedLoops(lines)) any = true;
           if (hasGoto && LoopJumps(lines)) any = true;
           if (hasGoto)
             for (int round = 0; round < 8 && SkipToBlockEnd(lines); round++) any = true;
@@ -1639,7 +1640,8 @@ namespace RageLib.GtaVI.Scripting
           var body = lines.GetRange(a + 1, b - a - 1);
           var s = lines.GetRange(b + 1, test - b - 1);
           bool hasLoop = body.Concat(s).Any(x => { string t = x.TrimStart(); return t.StartsWith("while (", StringComparison.Ordinal) || t.StartsWith("for (", StringComparison.Ordinal) || t.StartsWith("foreach (", StringComparison.Ordinal) || t == "do"; });
-          if (body.Concat(s).Any(x => x.Trim() == "break;" || x.Trim() == "continue;")) continue;
+          // a break or continue (also "if (c) break;") binds to an outer loop now and would bind to the new one
+          if (body.Concat(s).Any(x => { string t = x.TrimEnd(); return t.EndsWith("break;", StringComparison.Ordinal) || t.EndsWith("continue;", StringComparison.Ordinal); })) continue;
           int innerB = body.Count(x => x.Contains("goto " + labelB + ";"));
           if (s.Any(x => x.Contains("goto ")) || (innerB > 0 && hasLoop)) continue;
           if (!refs0.TryGetValue(labelB, out int rb) || rb != 1 + innerB) continue;
@@ -2051,6 +2053,138 @@ namespace RageLib.GtaVI.Scripting
         }
         if (word == null) continue;
         lines[i] = t.Substring(0, gp) + word + t.Substring(gp + ("goto " + label + ";").Length);
+        changed = true;
+      }
+      return changed;
+    }
+
+    /// <summary>
+    /// A loop compiled with its test at the bottom, left as jumps:
+    ///   INIT; goto C;  B: BODY  [S: STEP;]  C: if (cond) goto B;
+    ///   ->  for (INIT; cond; STEP) { BODY }   (without STEP: while (cond) { BODY })
+    /// B must be reached only from the test and C only from the first jump; jumps to S in BODY (outside its own
+    /// loops) become continue. INIT moves into the for when it sets the variable STEP changes.
+    /// Returns true if anything changed.
+    /// </summary>
+    private static bool BottomTestedLoops(List<string> lines)
+    {
+      static int Ind(string l) => l.Length - l.TrimStart().Length;
+      int Refs(string label)
+      {
+        int n = 0; string g = "goto " + label + ";";
+        foreach (var l in lines) if (l.Contains(g)) n++;
+        return n;
+      }
+      bool changed = false;
+      for (int i = 0; i + 1 < lines.Count; i++)
+      {
+        string gt = lines[i].Trim();
+        if (!gt.StartsWith("goto L_", StringComparison.Ordinal) || !gt.EndsWith(";", StringComparison.Ordinal)) continue;
+        string c = gt.Substring(5, gt.Length - 6);
+        int ind = Ind(lines[i]);
+        var bm = LabelLine.Match(lines[i + 1]);
+        if (!bm.Success || Ind(lines[i + 1]) != ind - 2) continue;
+        string b = bm.Groups[1].Value;
+        // the test line "C: if (cond) goto B;" further down at the same level
+        int cl = -1;
+        for (int k = i + 2; k < lines.Count; k++)
+        {
+          string kt = lines[k];
+          if (kt.Trim().Length == 0) continue;
+          if (Ind(kt) < ind - 2) break;
+          if (Ind(kt) == ind - 2 && LabelLine.IsMatch(kt) && LabelLine.Match(kt).Groups[1].Value == c) { cl = k; break; }
+        }
+        if (cl < 0 || cl + 1 >= lines.Count) continue;
+        var tm = System.Text.RegularExpressions.Regex.Match(lines[cl + 1], @"^(\s*)if \((.*)\) goto " + b + ";$");
+        if (!tm.Success || tm.Groups[1].Length != ind) continue;
+        if (Refs(b) != 1 || Refs(c) != 1) continue;
+        // BODY = i+2 .. cl-1; an optional step label S with one statement right before C
+        string? s = null; string? step = null;
+        int bodyEnd = cl;
+        if (cl - 2 > i + 1 && LabelLine.IsMatch(lines[cl - 2]) && Ind(lines[cl - 2]) == ind - 2)
+        {
+          string st = lines[cl - 1].Trim();
+          if (Ind(lines[cl - 1]) == ind && st.EndsWith(";", StringComparison.Ordinal) && !st.Contains("goto ") &&
+              !st.StartsWith("return", StringComparison.Ordinal) && !st.StartsWith("//", StringComparison.Ordinal))
+          { s = LabelLine.Match(lines[cl - 2]).Groups[1].Value; step = st.Substring(0, st.Length - 1); bodyEnd = cl - 2; }
+        }
+        // no other label at the loop's own level inside BODY (a jump into the middle of the loop)
+        bool ok = true;
+        for (int k = i + 2; k < bodyEnd && ok; k++)
+          if (LabelLine.IsMatch(lines[k]) && Ind(lines[k]) <= ind - 2) ok = false;
+        if (!ok) continue;
+        var body = lines.GetRange(i + 2, bodyEnd - (i + 2));
+        // a break or continue in BODY binds to an outer loop (or switch) now and would bind to the new loop
+        for (int k = 0; k < body.Count && ok; k++)
+        {
+          string kt = body[k].Trim();
+          bool isBreak = kt == "break;" || kt.EndsWith(" break;", StringComparison.Ordinal);
+          bool isCont = kt == "continue;" || kt.EndsWith(" continue;", StringComparison.Ordinal);
+          if (!isBreak && !isCont) continue;
+          int cur = Ind(body[k]); bool own = false;
+          if (IsLoopOrSwitchHead(kt)) own = isBreak || !kt.StartsWith("switch (", StringComparison.Ordinal);
+          for (int j = k - 1; j >= 0 && cur > ind && !own; j--)
+          {
+            string jt = body[j].Trim();
+            if (jt.Length == 0) continue;
+            int ij = Ind(body[j]);
+            if (ij >= cur) continue;
+            if (jt == "{") { cur = ij + 1; continue; }
+            if (LabelLine.IsMatch(body[j])) continue;
+            if (IsLoopOrSwitchHead(jt) && (isBreak || !jt.StartsWith("switch (", StringComparison.Ordinal))) own = true;
+            cur = ij;
+          }
+          if (!own) ok = false;
+        }
+        if (!ok) continue;
+        if (s != null)
+        {
+          // jumps to S: continue, unless a loop inside BODY would take it; any other jump to S keeps the label
+          string gs = "goto " + s + ";";
+          int sRefs = Refs(s), conv = 0;
+          for (int k = 0; k < body.Count; k++)
+          {
+            if (!body[k].Contains(gs)) continue;
+            int cur = Ind(body[k]); bool inLoop = false;
+            for (int j = k - 1; j >= 0 && cur > ind; j--)
+            {
+              string jt = body[j].Trim();
+              if (jt.Length == 0) continue;
+              int ij = Ind(body[j]);
+              if (ij >= cur) continue;
+              if (jt == "{") { cur = ij + 1; continue; }
+              if (LabelLine.IsMatch(body[j])) continue;
+              if (IsLoopOrSwitchHead(jt) && !jt.StartsWith("switch (", StringComparison.Ordinal)) { inLoop = true; break; }
+              cur = ij;
+            }
+            if (inLoop) continue;
+            body[k] = body[k].Replace(gs, "continue;");
+            conv++;
+          }
+          if (conv != sRefs) continue;   // a jump to S from elsewhere: leave it
+        }
+        string pad = new string(' ', ind);
+        string cond = tm.Groups[2].Value;
+        // INIT: the assignment right before the first jump, when STEP changes that variable
+        string init = "";
+        int initAt = -1;
+        if (step != null && i > 0)
+        {
+          var im = System.Text.RegularExpressions.Regex.Match(lines[i - 1].Trim(), @"^(\w+) = [^;]*;$");
+          if (im.Success && Ind(lines[i - 1]) == ind && System.Text.RegularExpressions.Regex.IsMatch(step, @"^" + im.Groups[1].Value + @"(\+\+|--| [+-]= .*| = .*)$") &&
+              System.Text.RegularExpressions.Regex.IsMatch(cond, @"\b" + im.Groups[1].Value + @"\b"))
+          { init = lines[i - 1].Trim().TrimEnd(';'); initAt = i - 1; }
+        }
+        var outL = new List<string>
+        {
+          pad + (step != null ? "for (" + init + "; " + cond + "; " + step + ")" : "while (" + cond + ")"),
+          pad + "{",
+        };
+        foreach (var x in body) outL.Add(x.Length == 0 ? "" : "    " + x);
+        outL.Add(pad + "}");
+        int from = initAt >= 0 ? initAt : i;
+        lines.RemoveRange(from, cl + 2 - from);
+        lines.InsertRange(from, outL);
         changed = true;
       }
       return changed;
@@ -3571,6 +3705,8 @@ namespace RageLib.GtaVI.Scripting
           if (!labelPos.TryGetValue(g0.Target, out int c) || c <= i + 1 || c + 1 >= seq.Count) continue;
           if (!(seq[c + 1] is CondN back) || back.Target != bl.Off || Refs(bl.Off) != 1) continue;
           if (!SingleEntry(seq, i + 2, c - 1)) continue;
+          // a break / continue of an outer loop in the body would bind to this one
+          if (HasJumpOut(seq.GetRange(i + 2, Math.Max(0, c - i - 2)))) continue;
           var inside = new Dictionary<int, int>();
           CountRefs(seq.GetRange(i + 2, Math.Max(0, c - i - 2)), inside, null);
           if ((inside.TryGetValue(g0.Target, out int ci) ? ci : 0) + 1 != Refs(g0.Target)) continue;
@@ -3594,6 +3730,7 @@ namespace RageLib.GtaVI.Scripting
           CountRefs(seq.GetRange(i + 1, k - i), inside, null);
           if ((inside.TryGetValue(top.Off, out int ti) ? ti : 0) < Refs(top.Off)) continue;
           if (!SingleEntry(seq, i + 1, k)) continue;
+          if (HasJumpOut(seq.GetRange(i + 1, k - i))) continue;
           int exitOff = k + 1 < seq.Count && seq[k + 1] is LabelN ex ? ex.Off : -1;
           List<Node> body;
           LoopN loop;
@@ -3745,6 +3882,20 @@ namespace RageLib.GtaVI.Scripting
     }
 
     /// <summary>Turns gotos to the loop head / exit into continue / break (not inside nested loops).</summary>
+    /// <summary>
+    /// Whether nodes hold a break or continue of an enclosing loop (outside the loops among them): a loop built
+    /// around them would take it.
+    /// </summary>
+    private static bool HasJumpOut(IEnumerable<Node> nodes)
+    {
+      foreach (var n in nodes)
+      {
+        if (n is JumpOutN) return true;
+        if (n is IfN f && (HasJumpOut(f.Then) || (f.Else != null && HasJumpOut(f.Else)))) return true;
+      }
+      return false;
+    }
+
     private void ReplaceJumps(List<Node> body, int top, int exit)
     {
       for (int i = 0; i < body.Count; i++)
