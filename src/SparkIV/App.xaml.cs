@@ -30,7 +30,10 @@ namespace SparkIV.WinUI
 
     public App()
     {
-      InitializeComponent();    }
+      InitializeComponent();
+      // An error nobody caught goes to the log and is shown in a window, instead of SparkIV just closing.
+      ErrorReporting.Install(this);
+    }
 
     /// <summary>
     /// Started with a file ("Open with" in Explorer): an archive opens in the main window, any other file

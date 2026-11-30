@@ -126,6 +126,35 @@ namespace SparkIV.WinUI.Viewers
       return file?.Path;
     }
 
+    /// <summary>
+    /// "Export original" and other plain saves: asks where (<paramref name="suggestedName"/>, its extension), writes
+    /// with <paramref name="write"/>, and says in the view's window where it went, or why it could not be written
+    /// (no access, disk full, file in use …) instead of the error ending SparkIV. <paramref name="note"/> is added
+    /// to the message after a successful save.
+    /// </summary>
+    public static async Task SaveAsync(ViewerContext context, string suggestedName, Func<string, Task> write,
+                                       string doneTitle = "Exported", string? note = null)
+    {
+      string? path = await PickSaveFileAsync(context.Window, suggestedName, Path.GetExtension(suggestedName));
+      if (path == null)
+      {
+        return;
+      }
+      try
+      {
+        await write(path);
+        context.ShowMessage(doneTitle, path + (note ?? ""), false);
+      }
+      catch (Exception ex)
+      {
+        context.ShowMessage("Could not save " + Path.GetFileName(path), ex.Message, true);
+      }
+    }
+
+    /// <summary>"Export original": the file's bytes as they are in the archive (<see cref="SaveAsync"/>).</summary>
+    public static Task ExportOriginalAsync(ViewerContext context, string? note = null) =>
+      SaveAsync(context, context.File.Name, path => System.IO.File.WriteAllBytesAsync(path, context.Data), note: note);
+
     /// <summary>The colours the pages need from the app's theme.</summary>
     public static object Theme(FrameworkElement element)
     {

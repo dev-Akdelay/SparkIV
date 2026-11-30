@@ -378,25 +378,12 @@ namespace SparkIV.WinUI.Viewers
     private async void SaveText_Click(object sender, RoutedEventArgs e)
     {
       string name = Path.GetFileNameWithoutExtension(_context.File.Name) + _textExtension;
-      string? path = await PickSaveFileAsync(name, _textExtension);
-      if (path != null)
-      {
-        await System.IO.File.WriteAllTextAsync(path, _text);
-        _context.ShowMessage("Saved", path, false);
-      }
+      await ViewerPages.SaveAsync(_context, name, path => System.IO.File.WriteAllTextAsync(path, _text), "Saved");
     }
 
     private async void ExportOriginal_Click(object sender, RoutedEventArgs e)
     {
-      string? path = await PickSaveFileAsync(_context.File.Name, Path.GetExtension(_context.File.Name));
-      if (path != null)
-      {
-        await System.IO.File.WriteAllBytesAsync(path, _context.Data);
-        _context.ShowMessage("Exported", path, false);
-      }
+      await ViewerPages.ExportOriginalAsync(_context);
     }
-
-    private Task<string?> PickSaveFileAsync(string suggestedName, string extension) =>
-      ViewerPages.PickSaveFileAsync(_context.Window, suggestedName, extension);
   }
 }

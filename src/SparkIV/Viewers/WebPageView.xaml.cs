@@ -301,13 +301,11 @@ namespace SparkIV.WinUI.Viewers
         return;
       }
       var file = _current.File;
-      string? path = await ViewerPages.PickSaveFileAsync(_context.Window, file.Name, Path.GetExtension(file.Name));
-      if (path != null)
+      await ViewerPages.SaveAsync(_context, file.Name, async path =>
       {
         byte[] data = await Task.Run(() => file.GetData());
         await System.IO.File.WriteAllBytesAsync(path, data);
-        _context.ShowMessage("Exported", path, false);
-      }
+      });
     }
 
     #endregion

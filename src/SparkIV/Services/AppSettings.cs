@@ -161,7 +161,10 @@ namespace SparkIV.WinUI.Services
           s_data = null;
         }
         s_data ??= new Data();
-        s_data.GamePaths = new Dictionary<string, string>(s_data.GamePaths, StringComparer.OrdinalIgnoreCase);
+        // "GamePaths": null in a hand-edited file is no folders, not an error at start.
+        s_data.GamePaths = s_data.GamePaths == null
+          ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+          : new Dictionary<string, string>(s_data.GamePaths, StringComparer.OrdinalIgnoreCase);
       }
       return s_data;
     }

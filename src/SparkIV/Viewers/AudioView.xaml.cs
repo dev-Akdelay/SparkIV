@@ -546,14 +546,9 @@ namespace SparkIV.WinUI.Viewers
     private async void ExportOriginal_Click(object sender, RoutedEventArgs e)
     {
       string name = _context.File.Name;
-      string? path = await ViewerPages.PickSaveFileAsync(_context.Window, name, Path.GetExtension(name));
-      if (path != null)
-      {
-        await System.IO.File.WriteAllBytesAsync(path, _context.Data);
-        _context.ShowMessage("Exported", path + (_bank is IvaudBank
-          ? ". To put an edited version back, use Import in the main window; the file name must stay \"" + name + "\"."
-          : ""), false);
-      }
+      await ViewerPages.ExportOriginalAsync(_context, _bank is IvaudBank
+        ? ". To put an edited version back, use Import in the main window; the file name must stay \"" + name + "\"."
+        : null);
     }
 
     private static string SafeFileName(string name)

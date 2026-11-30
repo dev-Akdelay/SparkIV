@@ -38,7 +38,7 @@ using FSObject = RageLib.FileSystem.Common.FSObject;
 
 namespace SparkIV.WinUI
 {
-  public sealed partial class MainWindow : Window
+  public sealed partial class MainWindow : Window, IShowsErrors
   {
     private readonly Volumes _volumes = new Volumes();
     // Closed while something was still opening (the RDR2 setup can take minutes): what comes after is dropped.
@@ -54,6 +54,7 @@ namespace SparkIV.WinUI
     public MainWindow()
     {
       InitializeComponent();
+      ErrorReporting.Track(this);
 
       ExtendsContentIntoTitleBar = true;
       SetTitleBar(AppTitleBar);
@@ -1324,6 +1325,26 @@ namespace SparkIV.WinUI
           Busy.IsActive = false;
         }
       }
+    }
+
+    bool IShowsErrors.ShowUnexpectedError(string title, string message)
+    {
+      if (_closed)
+      {
+        return false;
+      }
+      ShowMessage(InfoBarSeverity.Error, title, message, "Open log", () =>
+      {
+        try
+        {
+          System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ErrorLog.FilePath) { UseShellExecute = true });
+        }
+        catch (Exception)
+        {
+          // No program for .log files: the path is in the message.
+        }
+      });
+      return true;
     }
 
     private void ShowMessage(InfoBarSeverity severity, string title, string message, string? actionLabel = null, Action? action = null)

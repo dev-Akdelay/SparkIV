@@ -289,12 +289,7 @@ namespace SparkIV.WinUI.Viewers
       string name = _partName == null
         ? _context.File.Name
         : System.IO.Path.GetFileNameWithoutExtension(_context.File.Name) + "." + _partName + ".bin";
-      string? path = await ViewerPages.PickSaveFileAsync(_context.Window, name, System.IO.Path.GetExtension(name));
-      if (path != null)
-      {
-        await System.IO.File.WriteAllBytesAsync(path, _data);
-        _context.ShowMessage("Exported", path, false);
-      }
+      await ViewerPages.SaveAsync(_context, name, path => System.IO.File.WriteAllBytesAsync(path, _data));
     }
 
     #endregion

@@ -30,7 +30,7 @@ namespace SparkIV.WinUI.Viewers
   /// <summary>
   /// A window that shows one file with the viewer for its type.
   /// </summary>
-  public sealed partial class ViewerWindow : Window
+  public sealed partial class ViewerWindow : Window, Services.IShowsErrors
   {
     private readonly File _file;
     private readonly IViewer _viewer;
@@ -44,6 +44,7 @@ namespace SparkIV.WinUI.Viewers
       _file = file;
       _viewer = viewer;
       _replaceOf = replaceOf;
+      Services.ErrorReporting.Track(this);
 
       Title = file.Name + " - SparkIV";
       TitleText.Text = file.Name;
@@ -128,6 +129,16 @@ namespace SparkIV.WinUI.Viewers
       Title = title;
       TitleText.Text = title;
       TitleDetail.Text = detail;
+    }
+
+    bool Services.IShowsErrors.ShowUnexpectedError(string title, string message)
+    {
+      if (_closed)
+      {
+        return false;
+      }
+      ShowMessage(title, message, true);
+      return true;
     }
 
     private void ShowMessage(string title, string message, bool isError)

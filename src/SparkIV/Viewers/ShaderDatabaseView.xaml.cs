@@ -234,13 +234,7 @@ namespace SparkIV.WinUI.Viewers
 
     private async void ExportOriginal_Click(object sender, RoutedEventArgs e)
     {
-      string name = _context.File.Name;
-      string? path = await ViewerPages.PickSaveFileAsync(_context.Window, name, Path.GetExtension(name));
-      if (path != null)
-      {
-        await System.IO.File.WriteAllBytesAsync(path, _context.Data);
-        _context.ShowMessage("Exported", path, false);
-      }
+      await ViewerPages.ExportOriginalAsync(_context);
     }
 
     private void EffectList_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
