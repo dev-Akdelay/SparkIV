@@ -1,0 +1,81 @@
+// tailIntoBranches @ 000000
+void tailIntoBranches(arg0)
+{
+    if (arg0->a)
+    {
+        if (arg0->b)
+        {
+        }
+        else if (arg0->c)
+        {
+            baz();
+            return;
+        }
+        else
+        {
+            tail1();
+            tail2();
+        }
+    }
+    else
+    {
+        qux();
+        tail1();
+        tail2();
+    }
+    bar();
+    b2();
+    b3();
+    b4();
+    return;
+}
+
+// inlinedFunctionResult @ 000100
+void inlinedFunctionResult(arg0)
+{
+    if (arg0->a)
+    {
+        local1 = arg0->q_8;
+        s0 = local1->d_C == 4 ? 1 : local1->d_C == 3 ? 5 : local1->d_10 && local1->d_10 != 1 ? 0 : 3;
+        s0 = s0 == 1;
+    }
+    else
+    {
+        s0 = 0;
+    }
+    if (s0)
+    {
+        bar();
+    }
+    b2();
+    b3();
+    return;
+}
+
+// returnTail @ 000200
+void returnTail(arg0)
+{
+    if (arg0->a)
+    {
+        if (arg0->b)
+        {
+            x();
+            if (!arg0->c && !arg0->d)
+            {
+                r1();
+                r2();
+                return;
+            }
+        }
+        else
+        {
+            r1();
+            r2();
+            return;
+        }
+    }
+    after1();
+    after2();
+    after3();
+    return;
+}

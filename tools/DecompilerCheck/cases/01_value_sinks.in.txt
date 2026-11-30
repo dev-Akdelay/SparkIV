@@ -1,0 +1,62 @@
+// sinkFallThrough @ 000000
+void sinkFallThrough(arg0)
+{
+    if (arg0->a)
+    {
+        foo();
+        if (arg0->b) goto L_000010;
+        s0 = 1;
+        goto L_000020;
+    }
+    s0 = 7;
+  L_000010:
+    s0 = 0;
+  L_000020:
+    bar(s0);
+    b2();
+    b3();
+    b4();
+    return;
+}
+
+// sinkCaseJump @ 000100
+void sinkCaseJump(arg0)
+{
+    switch (arg0->k)
+    {
+        case 1:
+            goto L_000110;
+        default:
+            break;
+    }
+    if (arg0->c) goto L_000110;
+    s0 = 2;
+    goto L_000120;
+  L_000110:
+    s0 = 3;
+  L_000120:
+    bar(s0);
+    b2();
+    b3();
+    b4();
+    return;
+}
+
+// sinkOnlyJumps @ 000200
+void sinkOnlyJumps(arg0)
+{
+    if (arg0->d)
+    {
+        if (arg0->e != 1) goto L_000210;
+    }
+    s0 = 3;
+    goto L_000220;
+  L_000210:
+    s0 = 0;
+  L_000220:
+    s0 = s0 == 1;
+    bar(s0);
+    b2();
+    b3();
+    return;
+}

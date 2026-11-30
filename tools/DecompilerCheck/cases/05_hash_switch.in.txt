@@ -1,0 +1,32 @@
+// hashSwitch @ 000000
+void hashSwitch(arg0, arg1)
+{
+    if (arg1 <= 0x80000000)
+    {
+        if (arg1 == 0x10000001) goto L_000080;
+        if (arg1 == 0x20000002) goto L_000040;
+        if (arg1 == 0x80000000) goto L_0000C0;
+        return;
+    }
+    if (arg1 == 0x90000009) goto L_0000E0;
+    if (arg1 != 0xA000000A)
+    {
+        if (arg1 == 0xB000000B) goto L_000080;
+        return;
+    }
+  L_000040:
+    one(arg0, 1);
+    return;
+  L_000080:
+    two(arg0, 2);
+    three(arg0, 3);
+    four(arg0, 4);
+    five(arg0, 5);
+    return;
+  L_0000C0:
+    six(arg0, 6);
+    return;
+  L_0000E0:
+    seven(arg0, 7);
+    return;
+}

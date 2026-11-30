@@ -138,6 +138,26 @@ namespace RageLib.GtaVI.Scripting
     }
 
     /// <summary>
+    /// For tests and comparisons (tools/DecompilerCheck): runs the text passes (jumps to if/else and loops, merged
+    /// values, temporaries) on the text of one function as the decompiler writes it before those passes.
+    /// </summary>
+    public static string RunTextPasses(string functionText) => FunctionWriter.RunTextPasses(functionText);
+
+    /// <summary>For comparisons: turns the control-flow text passes off (also SPARKIV_NO_GOTO_PASSES=1).</summary>
+    public static bool ControlFlowPassesOff
+    {
+      get => FunctionWriter.NoGotoPasses;
+      set => FunctionWriter.NoGotoPasses = value;
+    }
+
+    /// <summary>For comparisons: turns the merged-value passes off (also SPARKIV_NO_VALUE_PASSES=1).</summary>
+    public static bool ValuePassesOff
+    {
+      get => FunctionWriter.NoChoicePasses;
+      set => FunctionWriter.NoChoicePasses = value;
+    }
+
+    /// <summary>
     /// Functions of a program: split at ENTER, direct call targets and method
     /// implementations from the type table; methods are named Type::Method.
     /// </summary>
@@ -898,7 +918,7 @@ namespace RageLib.GtaVI.Scripting
             if (!um.Success) continue;
             string prefix = lines[i + 1].Substring(0, um.Index);
             if (System.Text.RegularExpressions.Regex.Matches(prefix, @"[\w\])]\(").Count > 1) continue;
-            if (prefix.Contains("&&") || prefix.Contains("||") || prefix.Contains(" ? ") || prefix.TrimStart().StartsWith("while", StringComparison.Ordinal)) continue;
+            if (prefix.Contains("&&") || prefix.Contains("||") || prefix.Contains(" ? ") || RepeatedAt(lines[i + 1], um.Index)) continue;
             bool whole = System.Text.RegularExpressions.Regex.IsMatch(lines[i + 1], @"^\s*(return |[\w.\[\]>-]+ = )" + v + @";$");
             string r2 = whole || IsPrimaryText(e) ? e : "(" + e + ")";
             lines[i + 1] = lines[i + 1].Substring(0, um.Index) + r2 + lines[i + 1].Substring(um.Index + v.Length);
@@ -915,6 +935,12 @@ namespace RageLib.GtaVI.Scripting
             if (!isConst) break;                                                      // non-constants: next statement only
           }
           if (use < 0) continue;
+          // a value read once must not move into a loop's test, which runs again on every pass
+          if (!isConst)
+          {
+            var um2 = System.Text.RegularExpressions.Regex.Match(lines[use], @"\b" + v + @"\b");
+            if (RepeatedAt(lines[use], um2.Index)) continue;
+          }
           bool wholeUse = System.Text.RegularExpressions.Regex.IsMatch(lines[use], @"^\s*(return |[\w.\[\]>-]+ = )" + v + @";$");
           string repl = isConst || wholeUse || IsPrimaryText(e) ? e : "(" + e + ")";
           string ul = lines[use];
@@ -1012,6 +1038,20 @@ namespace RageLib.GtaVI.Scripting
         lines[i] = MemsetZero.Replace(lines[i], "$1$2 = {};");
       }
       return string.Join("\n", lines);
+    }
+
+    /// <summary>
+    /// Whether position <paramref name="at"/> of a line lies in a part that runs on every pass of a loop: the test of
+    /// "while (...)", the test or step of "for (init; test; step)" (its init runs once).
+    /// </summary>
+    private static bool RepeatedAt(string line, int at)
+    {
+      string t = line.TrimStart();
+      int off = line.Length - t.Length;
+      if (t.StartsWith("while (", StringComparison.Ordinal)) return true;
+      if (!t.StartsWith("for (", StringComparison.Ordinal)) return false;
+      int semi = t.IndexOf(';');
+      return semi < 0 || at - off > semi;
     }
 
     private static readonly System.Text.RegularExpressions.Regex SwLe =
@@ -1266,9 +1306,13 @@ namespace RageLib.GtaVI.Scripting
     }
 
     /// <summary>Test switch: SPARKIV_NO_GOTO_PASSES=1 turns the switch / tail passes off (to compare output and speed).</summary>
-    private static readonly bool NoGotoPasses = Environment.GetEnvironmentVariable("SPARKIV_NO_GOTO_PASSES") == "1";
-    // for comparisons: without the merged-value passes (ValueSinks, SinkTail, AssignChoices)
-    private static readonly bool NoChoicePasses = Environment.GetEnvironmentVariable("SPARKIV_NO_VALUE_PASSES") == "1";
+    // for comparisons (also set by tools/DecompilerCheck through ScriptDecompilerVI): without the control-flow text
+    // passes, without the merged-value passes (ValueSinks, SinkTail, LoopValueBreak, AssignChoices)
+    internal static bool NoGotoPasses = Environment.GetEnvironmentVariable("SPARKIV_NO_GOTO_PASSES") == "1";
+    internal static bool NoChoicePasses = Environment.GetEnvironmentVariable("SPARKIV_NO_VALUE_PASSES") == "1";
+
+    /// <summary>The text passes on one function's text (tests).</summary>
+    internal static string RunTextPasses(string text) => InlineTemps(text.Replace("\r\n", "\n"));
 
     private static readonly System.Text.RegularExpressions.Regex GotoLine =
       new System.Text.RegularExpressions.Regex(@"^(\s*)(if \((.*)\) )?goto (L_[0-9A-F]+);$");

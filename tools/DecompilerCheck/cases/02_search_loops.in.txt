@@ -1,0 +1,63 @@
+// searchLoop @ 000000
+var searchLoop(arg0, arg1)
+{
+    local1 = arg0->d_10;
+    for (local2 = 0; local2 < local1; local2++)
+    {
+        if (arg0->q_8[local2] == arg1)
+        {
+            s0 = local2;
+            goto L_000030;
+        }
+    }
+    s0 = 0xFFFFFFFF;
+  L_000030:
+    local0 = s0;
+    b1(local0);
+    b2();
+    b3();
+    return local0;
+}
+
+// jumpFromInnerLoop @ 000100
+void jumpFromInnerLoop(arg0, arg1)
+{
+    for (local2 = 0; local2 < arg1; local2++)
+    {
+        while (arg0->x)
+        {
+            if (arg0->y)
+            {
+                s0 = local2;
+                goto L_000130;
+            }
+        }
+    }
+    s0 = 0xFFFFFFFF;
+  L_000130:
+    bar(s0);
+    b2();
+    b3();
+    b4();
+    return;
+}
+
+// valueReadInLoop @ 000200
+void valueReadInLoop(arg0, arg1)
+{
+    for (local2 = 0; local2 < arg1; local2++)
+    {
+        if (s0 == 5)
+        {
+            s0 = local2;
+            goto L_000230;
+        }
+    }
+    s0 = 0xFFFFFFFF;
+  L_000230:
+    bar(s0);
+    b2();
+    b3();
+    b4();
+    return;
+}

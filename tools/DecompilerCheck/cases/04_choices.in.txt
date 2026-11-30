@@ -1,0 +1,71 @@
+// choices @ 000000
+void choices(arg0)
+{
+    if (arg0->a)
+    {
+        s0 = func_7(arg0);
+    }
+    else
+    {
+        s0 = 1;
+    }
+    if (arg0->b)
+    {
+        s1 = 1;
+    }
+    else
+    {
+        s1 = 0;
+    }
+    if (!func_8(arg0))
+    {
+        s2 = 0;
+    }
+    else
+    {
+        s2 = 1;
+    }
+    bar(s0, s1, s2);
+    return;
+}
+
+// choiceChain @ 000100
+void choiceChain(arg0)
+{
+    local0 = arg0->d_4;
+    if (local0 != 0x11)
+    {
+        if (local0 != 0x22)
+        {
+            if (local0 != 0x33)
+            {
+                s3 = 0;
+            }
+            else
+            {
+                s3 = 7;
+            }
+        }
+        else
+        {
+            s3 = 5;
+        }
+    }
+    else
+    {
+        s3 = 5;
+    }
+    func_9(arg0, s3);
+    return;
+}
+
+// deMorgan @ 000200
+void deMorgan(arg0)
+{
+    if (!(arg0->d_10 != 4 && arg0->d_10 != 2))
+    {
+        hit();
+    }
+    after();
+    return;
+}

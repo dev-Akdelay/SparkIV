@@ -1,0 +1,49 @@
+// sinkFallThrough @ 000000
+void sinkFallThrough(arg0)
+{
+    if (arg0->a)
+    {
+        foo();
+        s0 = arg0->b ? 0 : 1;
+    }
+    else
+    {
+        s0 = 7;
+        s0 = 0;
+    }
+    bar(s0);
+    b2();
+    b3();
+    b4();
+    return;
+}
+
+// sinkCaseJump @ 000100
+void sinkCaseJump(arg0)
+{
+    switch (arg0->k)
+    {
+        case 1:
+            s0 = 3;
+            break;
+        default:
+            s0 = arg0->c ? 3 : 2;
+            break;
+    }
+    bar(s0);
+    b2();
+    b3();
+    b4();
+    return;
+}
+
+// sinkOnlyJumps @ 000200
+void sinkOnlyJumps(arg0)
+{
+    s0 = arg0->d && arg0->e != 1 ? 0 : 3;
+    s0 = s0 == 1;
+    bar(s0);
+    b2();
+    b3();
+    return;
+}

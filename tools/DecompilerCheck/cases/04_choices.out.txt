@@ -1,0 +1,25 @@
+// choices @ 000000
+void choices(arg0)
+{
+    bar((arg0->a ? func_7(arg0) : 1), (arg0->b ? 1 : 0), (func_8(arg0) != 0));
+    return;
+}
+
+// choiceChain @ 000100
+void choiceChain(arg0)
+{
+    local0 = arg0->d_4;
+    func_9(arg0, (local0 == 0x11 ? 5 : local0 == 0x22 ? 5 : local0 == 0x33 ? 7 : 0));
+    return;
+}
+
+// deMorgan @ 000200
+void deMorgan(arg0)
+{
+    if (arg0->d_10 == 4 || arg0->d_10 == 2)
+    {
+        hit();
+    }
+    after();
+    return;
+}

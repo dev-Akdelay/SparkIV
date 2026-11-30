@@ -1,0 +1,49 @@
+// bottomTestedFor @ 000000
+void bottomTestedFor(arg0)
+{
+    local0 = 0;
+    goto L_000020;
+  L_000010:
+    work(arg0, local0);
+    local0 = local0 + 1;
+  L_000020:
+    if (local0 < arg0->d_8) goto L_000010;
+    done();
+    return;
+}
+
+// jumpsOutOfLoop @ 000100
+void jumpsOutOfLoop(arg0)
+{
+    while (arg0->d_4)
+    {
+        if (arg0->d_8) goto L_000140;
+        if (arg0->d_C) goto L_000130;
+        step(arg0);
+      L_000130:
+        tick(arg0);
+    }
+  L_000140:
+    done();
+    return;
+}
+
+// outerContinueStays @ 000200
+void outerContinueStays(arg0)
+{
+    while (arg0->d_4)
+    {
+        if (arg0->d_8)
+        {
+            continue;
+        }
+        local1 = 0;
+        goto L_000230;
+      L_000220:
+        inner(local1);
+        local1 = local1 + 1;
+      L_000230:
+        if (local1 < 4) goto L_000220;
+    }
+    return;
+}
