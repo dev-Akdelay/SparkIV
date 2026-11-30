@@ -935,7 +935,8 @@ namespace RageLib.GtaVI.Scripting
         {
           // a label nothing jumps to any more stands between a switch and its join (pattern B) or a block and its
           // follower: drop those first
-          bool any = RemoveUnusedLabels(lines);
+          bool any = DropDeadJumps(lines);
+          if (RemoveUnusedLabels(lines)) any = true;
           // most functions have no jumps left: only the nested-if merge applies to them
           bool hasGoto = false;
           foreach (var l in lines) if (l.Contains("goto L_")) { hasGoto = true; break; }
@@ -946,6 +947,7 @@ namespace RageLib.GtaVI.Scripting
             if (TailDuplicate(lines)) any = true;
           }
           for (int round = 0; round < 8 && IfGotos(lines); round++) any = true;
+          if (hasGoto && LoopJumps(lines)) any = true;
           if (hasGoto)
             for (int round = 0; round < 8 && SkipToBlockEnd(lines); round++) any = true;
           if (hasGoto)
@@ -1995,6 +1997,86 @@ namespace RageLib.GtaVI.Scripting
         lines.RemoveRange(tc, end - tc);
         lines.InsertRange(tc, repl);
         lines.RemoveAt(i);
+        changed = true;
+      }
+      return changed;
+    }
+
+    /// <summary>
+    /// Jumps out of a loop: to where the loop is left (the label its exit falls to) -> break; to the end of its body
+    /// -> continue. A switch between the jump and the loop would take the break, another loop either; a switch does
+    /// not take a continue. Returns true if anything changed.
+    /// </summary>
+    private static bool LoopJumps(List<string> lines)
+    {
+      static int Ind(string l) => l.Length - l.TrimStart().Length;
+      bool changed = false;
+      for (int i = 0; i < lines.Count; i++)
+      {
+        string t = lines[i];
+        int gp = t.IndexOf("goto L_", StringComparison.Ordinal);
+        if (gp < 0) continue;
+        string tt = t.Trim();
+        var gm = System.Text.RegularExpressions.Regex.Match(tt, @"^(?:if \(.*\) )?goto (L_[0-9A-F]+);$");
+        if (!gm.Success) continue;
+        string label = gm.Groups[1].Value;
+        // the enclosing heads, innermost first
+        int cur = Ind(t), loop = -1; bool switchBetween = false;
+        for (int j = i - 1; j >= 0 && cur > 0; j--)
+        {
+          string jt = lines[j].Trim();
+          if (jt.Length == 0) continue;
+          int ij = Ind(lines[j]);
+          if (ij >= cur) continue;
+          if (jt == "{") { cur = ij + 1; continue; }
+          if (jt.StartsWith("switch (", StringComparison.Ordinal)) { switchBetween = true; cur = ij; continue; }
+          if (IsLoopOrSwitchHead(jt)) { loop = j; break; }
+          if (LabelLine.IsMatch(lines[j])) continue;   // a label at the body's level is not a head
+          cur = ij;
+        }
+        if (loop < 0) continue;
+        int hi = Ind(lines[loop]);
+        // the loop's closing line: "}" or "} while (c);" at its head's indentation
+        int close = loop + 1;
+        while (close < lines.Count && !(Ind(lines[close]) == hi && (lines[close].Trim() == "}" || lines[close].Trim().StartsWith("} while", StringComparison.Ordinal)))) close++;
+        if (close >= lines.Count || close < i) continue;
+        string? word = null;
+        if (!switchBetween && FallsTo(lines, close + 1) == label) word = "break;";
+        else
+        {
+          // the label right before the closing brace: the end of the body
+          int p = close - 1;
+          while (p > i && lines[p].Trim().Length == 0) p--;
+          if (p > i && LabelLine.IsMatch(lines[p]) && LabelLine.Match(lines[p]).Groups[1].Value == label && Ind(lines[p]) == hi + 2) word = "continue;";
+        }
+        if (word == null) continue;
+        lines[i] = t.Substring(0, gp) + word + t.Substring(gp + ("goto " + label + ";").Length);
+        changed = true;
+      }
+      return changed;
+    }
+
+    /// <summary>
+    /// Drops unreachable blocks that hold nothing but jumps ("// unreachable" then "goto L;" lines up to the next
+    /// label or the end of the block): the compiler's leftovers after a return. Unreachable blocks with other
+    /// statements stay, in case the flow analysis missed a way in. Returns true if anything was removed.
+    /// </summary>
+    private static bool DropDeadJumps(List<string> lines)
+    {
+      static int Ind(string l) => l.Length - l.TrimStart().Length;
+      bool changed = false;
+      for (int i = 0; i < lines.Count; i++)
+      {
+        if (lines[i].Trim() != "// unreachable") continue;
+        int ind = Ind(lines[i]);
+        int j = i + 1;
+        while (j < lines.Count && lines[j].Trim().StartsWith("goto L_", StringComparison.Ordinal) && Ind(lines[j]) == ind) j++;
+        if (j == i + 1) continue;
+        bool atEnd = j >= lines.Count || LabelLine.IsMatch(lines[j]) || (lines[j].Trim() == "}" && Ind(lines[j]) < ind) ||
+                     lines[j].Trim() == "// unreachable";
+        if (!atEnd) continue;
+        lines.RemoveRange(i, j - i);
+        i--;
         changed = true;
       }
       return changed;
