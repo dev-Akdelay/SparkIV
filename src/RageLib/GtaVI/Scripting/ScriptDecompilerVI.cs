@@ -832,6 +832,9 @@ namespace RageLib.GtaVI.Scripting
     {
       var lines = body.Split('\n').ToList();
       MergeConstructors(lines);
+      // temporaries used once go into their use (again after the jump passes: their merged values make new ones)
+      void InlineOnce()
+      {
       for (int pass = 0; pass < 4; pass++)
       {
         bool changed = false;
@@ -925,6 +928,8 @@ namespace RageLib.GtaVI.Scripting
         }
         if (!changed) break;
       }
+      }
+      InlineOnce();
       FoldStructLiterals(lines);
       ForLoops(lines);
       if (!NoGotoPasses)
@@ -942,6 +947,7 @@ namespace RageLib.GtaVI.Scripting
           foreach (var l in lines) if (l.Contains("goto L_")) { hasGoto = true; break; }
           if (hasGoto)
           {
+            if (!NoChoicePasses && ValueSinks(lines)) any = true;
             for (int round = 0; round < 8 && HashSwitches(lines); round++) any = true;
             for (int round = 0; round < 8 && SwitchJoins(lines); round++) any = true;
             if (TailDuplicate(lines)) any = true;
@@ -953,10 +959,36 @@ namespace RageLib.GtaVI.Scripting
             for (int round = 0; round < 8 && SkipToBlockEnd(lines); round++) any = true;
           if (hasGoto)
             for (int round = 0; round < 8 && MoveSingleTargets(lines); round++) any = true;
+          if (hasGoto && !NoChoicePasses)
+          {
+            // a merged value in one line makes the tail after a chain short enough to copy
+            for (int round = 0; round < 8 && AssignChoices(lines); round++) any = true;
+            if (SinkTail(lines)) any = true;
+            if (LoopValueBreak(lines)) any = true;
+          }
           if (!any) break;
         }
         // labels nothing jumps to any more
         RemoveUnusedLabels(lines);
+        // values merged into one temporary by if/else: x = c ? a : b
+        if (!NoChoicePasses)
+        {
+          bool chose = false;
+          for (int round = 0; round < 8 && AssignChoices(lines); round++) chose = true;
+          if (chose) InlineOnce();
+          // if (!(a != 1 && a != 2))  ->  if (a == 1 || a == 2)
+          for (int i = 0; i < lines.Count; i++)
+          {
+            if (!lines[i].Contains("if (!(")) continue;
+            string t = lines[i].TrimStart();
+            string pre = lines[i].Substring(0, lines[i].Length - t.Length);
+            if (t.StartsWith("else ", StringComparison.Ordinal)) { pre += "else "; t = t.Substring(5); }
+            var sp = SplitIf(t);
+            if (sp == null || !sp.Value.cond.StartsWith("!(", StringComparison.Ordinal)) continue;
+            string nc = DeMorgan(sp.Value.cond);
+            if (nc != sp.Value.cond) lines[i] = pre + "if (" + nc + ")" + (sp.Value.rest.Length > 0 ? " " + sp.Value.rest : "");
+          }
+        }
       }
       for (int i = 0; i < lines.Count; i++)
       {
@@ -995,6 +1027,13 @@ namespace RageLib.GtaVI.Scripting
       new System.Text.RegularExpressions.Regex(@"^if \((\w+) == (.+?)\) (\S.*;)$");
     private static readonly System.Text.RegularExpressions.Regex LabelLine =
       new System.Text.RegularExpressions.Regex(@"^\s*(L_[0-9A-F]+):$");
+
+    /// <summary>Whether the line continues an if: "else" or "else if (...)".</summary>
+    private static bool IsElse(string line)
+    {
+      string t = line.Trim();
+      return t == "else" || t.StartsWith("else if (", StringComparison.Ordinal);
+    }
 
     private static bool IsTerminator(string t) =>
       t.StartsWith("return", StringComparison.Ordinal) && t.EndsWith(";", StringComparison.Ordinal) ||
@@ -1228,6 +1267,8 @@ namespace RageLib.GtaVI.Scripting
 
     /// <summary>Test switch: SPARKIV_NO_GOTO_PASSES=1 turns the switch / tail passes off (to compare output and speed).</summary>
     private static readonly bool NoGotoPasses = Environment.GetEnvironmentVariable("SPARKIV_NO_GOTO_PASSES") == "1";
+    // for comparisons: without the merged-value passes (ValueSinks, SinkTail, AssignChoices)
+    private static readonly bool NoChoicePasses = Environment.GetEnvironmentVariable("SPARKIV_NO_VALUE_PASSES") == "1";
 
     private static readonly System.Text.RegularExpressions.Regex GotoLine =
       new System.Text.RegularExpressions.Regex(@"^(\s*)(if \((.*)\) )?goto (L_[0-9A-F]+);$");
@@ -1513,6 +1554,37 @@ namespace RageLib.GtaVI.Scripting
       return null;
     }
 
+    /// <summary>!(a != 1 && b < 2)  ->  a == 1 || b >= 2, when every part negates to a plain test; else c unchanged.</summary>
+    private static string DeMorgan(string c)
+    {
+      if (!c.StartsWith("!(", StringComparison.Ordinal)) return c;
+      string inner = Negate(c);
+      if (inner == c || inner.StartsWith("!", StringComparison.Ordinal)) return c;
+      // Negate may keep the brackets ("(a && b)" counts as a primary)
+      if (inner.StartsWith("(", StringComparison.Ordinal) && inner.EndsWith(")", StringComparison.Ordinal))
+      {
+        // only when the brackets enclose all of it: "(a) || (b)" stays
+        int d = 0; bool whole = true;
+        for (int i = 0; i < inner.Length; i++)
+        {
+          if (inner[i] == '"') { int e = inner.IndexOf('"', i + 1); if (e < 0) return c; i = e; continue; }
+          if (inner[i] == '(') d++; else if (inner[i] == ')') d--;
+          if (d == 0 && i < inner.Length - 1) { whole = false; break; }
+        }
+        if (whole) inner = inner.Substring(1, inner.Length - 2);
+      }
+      var parts = SplitTopAnd(inner);
+      if (parts.Count < 2) return c;
+      var negs = new List<string>();
+      foreach (var p in parts)
+      {
+        string n = Negate(p.Trim());
+        if (n.StartsWith("!(", StringComparison.Ordinal) || n.Contains(" || ") || n.Contains(" && ") || n.Contains(" ? ")) return c;
+        negs.Add(n);
+      }
+      return string.Join(" || ", negs);
+    }
+
     /// <summary>The negation of a condition: a single comparison flips its operator, !x becomes x.</summary>
     private static string Negate(string c)
     {
@@ -1579,7 +1651,7 @@ namespace RageLib.GtaVI.Scripting
         {
           // single-line inner if, the only statement of the block
           if (lines[k + 3].Trim() != "}" || Ind(lines[k + 3]) != ind) continue;
-          if (k + 4 < lines.Count && lines[k + 4].Trim() == "else") continue;
+          if (k + 4 < lines.Count && IsElse(lines[k + 4])) continue;
           lines[k] = h.Groups[1].Value + "if (" + cond + ") " + inner.Value.rest;
           lines.RemoveRange(k + 1, 3);
           changed = true; k--;
@@ -1591,7 +1663,7 @@ namespace RageLib.GtaVI.Scripting
         while (ic < lines.Count && !(lines[ic].Trim().Length > 0 && Ind(lines[ic]) <= ind + 4)) ic++;
         if (ic + 1 >= lines.Count || lines[ic].Trim() != "}" || Ind(lines[ic]) != ind + 4) continue;
         if (lines[ic + 1].Trim() != "}" || Ind(lines[ic + 1]) != ind) continue;
-        if (ic + 2 < lines.Count && lines[ic + 2].Trim() == "else") continue;
+        if (ic + 2 < lines.Count && IsElse(lines[ic + 2])) continue;
         var merged = new List<string> { h.Groups[1].Value + "if (" + cond + ")", h.Groups[1].Value + "{" };
         for (int q = k + 4; q < ic; q++) merged.Add(lines[q].Trim().Length == 0 ? "" : lines[q].Substring(4));
         merged.Add(h.Groups[1].Value + "}");
@@ -1676,7 +1748,7 @@ namespace RageLib.GtaVI.Scripting
         int ind = h.Groups[1].Value.Length;
         if (Ind(lines[k + 1]) != ind || Ind(lines[k + 3]) != ind || Ind(lines[k + 2]) != ind + 4) continue;
         // not the "if" of an if/else
-        if (k + 4 < lines.Count && lines[k + 4].Trim() == "else") continue;
+        if (k + 4 < lines.Count && IsElse(lines[k + 4])) continue;
         var g = GotoLine.Match(lines[k + 2]);
         if (!g.Success) continue;
         string cond = g.Groups[2].Success ? Paren(h.Groups[2].Value) + " && " + Paren(g.Groups[3].Value) : h.Groups[2].Value;
@@ -1694,7 +1766,7 @@ namespace RageLib.GtaVI.Scripting
         int close = k + 2;
         while (close < lines.Count && !(lines[close].Trim().Length > 0 && Ind(lines[close]) <= ind)) close++;
         if (close >= lines.Count || lines[close].Trim() != "}" || Ind(lines[close]) != ind) continue;
-        if (close + 1 < lines.Count && lines[close + 1].Trim() == "else") continue;
+        if (close + 1 < lines.Count && IsElse(lines[close + 1])) continue;
         int lastS = close - 1; while (lastS > k + 1 && lines[lastS].Trim().Length == 0) lastS--;
         var gm = System.Text.RegularExpressions.Regex.Match(lines[lastS].Trim(), @"^goto (L_[0-9A-F]+);$");
         if (!gm.Success || Ind(lines[lastS]) != ind + 4 || lastS <= k + 2) continue;
@@ -2009,6 +2081,345 @@ namespace RageLib.GtaVI.Scripting
       }
       return changed;
     }
+
+    /// <summary>
+    /// A value merged by jumps: a labeled block that only sets stack temporaries and falls into the next label
+    /// (L: s0 = 0; J: ...) is copied to each jump to it: goto L  ->  s0 = 0; goto J. Nothing runs between the jump and
+    /// L on that path, so the copy does the same. L goes when nothing jumps to it any more; the block stays in place
+    /// for the fall-through. Returns true if anything changed.
+    /// </summary>
+    private static bool ValueSinks(List<string> lines)
+    {
+      static int Ind(string l) => l.Length - l.TrimStart().Length;
+      var sinks = new Dictionary<string, (List<string> body, string join)>();
+      var unreachable = new HashSet<string>();   // sinks nothing falls into: only the jumps reach them
+      for (int k = 0; k < lines.Count; k++)
+      {
+        var m = LabelLine.Match(lines[k]);
+        if (!m.Success) continue;
+        int li = Ind(lines[k]);
+        int pv = k - 1; while (pv >= 0 && lines[pv].Trim().Length == 0) pv--;
+        bool noFall = pv >= 0 && Ind(lines[pv]) == li + 2 && IsTerminator(lines[pv].Trim());
+        var body = new List<string>();
+        int q = k + 1;
+        for (; q < lines.Count; q++)
+        {
+          string t = lines[q].Trim();
+          if (t.Length == 0) continue;
+          if (Ind(lines[q]) != li + 2 || !SinkAssign.IsMatch(t)) break;
+          body.Add(t);
+          if (body.Count > 2) break;
+        }
+        if (body.Count == 0 || body.Count > 2 || q >= lines.Count) continue;
+        var j = LabelLine.Match(lines[q]);
+        if (!j.Success || Ind(lines[q]) != li) continue;
+        sinks[m.Groups[1].Value] = (body, j.Groups[1].Value);
+        if (noFall) unreachable.Add(m.Groups[1].Value);
+      }
+      if (sinks.Count == 0) return false;
+      bool changed = false;
+      for (int k = 0; k < lines.Count; k++)
+      {
+        if (!lines[k].Contains("goto L_")) continue;
+        var g = GotoLine.Match(lines[k]);
+        if (!g.Success || !sinks.TryGetValue(g.Groups[4].Value, out var sink)) continue;
+        string pad = g.Groups[1].Value;
+        var repl = new List<string>();
+        if (!g.Groups[2].Success)
+        {
+          repl.AddRange(sink.body.Select(b => pad + b));
+          repl.Add(pad + "goto " + sink.join + ";");
+        }
+        else
+        {
+          repl.Add(pad + "if (" + g.Groups[3].Value + ")");
+          repl.Add(pad + "{");
+          repl.AddRange(sink.body.Select(b => pad + "    " + b));
+          repl.Add(pad + "    goto " + sink.join + ";");
+          repl.Add(pad + "}");
+        }
+        lines.RemoveAt(k);
+        lines.InsertRange(k, repl);
+        k += repl.Count - 1;
+        changed = true;
+      }
+      if (!changed) return false;
+      // a sink nothing falls into and nothing jumps to any more (jumps of other forms, "case 1: goto L;", stay) is
+      // dead: label and block go; the others keep their block for the fall-through
+      var still = new HashSet<string>();
+      foreach (var l in lines)
+        if (l.Contains("goto L_"))
+          foreach (System.Text.RegularExpressions.Match gm in System.Text.RegularExpressions.Regex.Matches(l, @"goto (L_[0-9A-F]+);")) still.Add(gm.Groups[1].Value);
+      for (int k = lines.Count - 1; k >= 0; k--)
+      {
+        var m = LabelLine.Match(lines[k]);
+        if (!m.Success || !unreachable.Contains(m.Groups[1].Value) || still.Contains(m.Groups[1].Value)) continue;
+        int e = k + 1;
+        while (e < lines.Count && (lines[e].Trim().Length == 0 || !LabelLine.IsMatch(lines[e]))) e++;
+        lines.RemoveRange(k, e - k);
+      }
+      RemoveUnusedLabels(lines);
+      return true;
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex HashTreeNode =
+      new System.Text.RegularExpressions.Regex(@"^if \(\w+ (?:<=|!=|==) (?:-?0x[0-9A-F]+|-?\d+|joaat\(""[^""]*""\))(?: && \w+ != (?:-?0x[0-9A-F]+|-?\d+|joaat\(""[^""]*""\)))*\)$");
+
+    private static readonly System.Text.RegularExpressions.Regex SinkAssign =
+      new System.Text.RegularExpressions.Regex(@"^s\d+ = [^;]*;$");
+
+    /// <summary>
+    /// if (a) { ... goto J; ... } [else ...]  S;  J:    (S: up to three plain statements; J may also be where the
+    /// blocks after S fall to)  ->  S copied to the end of every branch that does not end in a jump (with an else for
+    /// it when there was none), and removed after the chain. Every path runs S as before; the jumps to J then stand at
+    /// the end of their branches, where IfGotos and SkipToBlockEnd turn them into if/else. Returns true if anything
+    /// changed.
+    /// </summary>
+    private static bool SinkTail(List<string> lines)
+    {
+      static int Ind(string l) => l.Length - l.TrimStart().Length;
+      static bool Plain(string t) =>
+        t.EndsWith(";", StringComparison.Ordinal) && t.Length <= 260 && !t.Contains("goto ") &&
+        !t.StartsWith("if (", StringComparison.Ordinal) && !t.StartsWith("return", StringComparison.Ordinal) &&
+        t != "break;" && t != "continue;" && !t.StartsWith("case ", StringComparison.Ordinal) &&
+        !t.StartsWith("default:", StringComparison.Ordinal) && !t.StartsWith("} while", StringComparison.Ordinal) &&
+        !t.StartsWith("while (", StringComparison.Ordinal) && !t.StartsWith("for (", StringComparison.Ordinal) &&
+        !t.StartsWith("//", StringComparison.Ordinal);
+      // the "{" that the brace at c closes (same indentation)
+      int Open(int c)
+      {
+        int bi = Ind(lines[c]), d = 0;
+        for (int o = c - 1; o >= 0; o--)
+        {
+          if (Ind(lines[o]) != bi) continue;
+          string ot = lines[o].Trim();
+          if (ot == "}" || ot.StartsWith("} while", StringComparison.Ordinal)) d++;
+          else if (ot == "{") { if (d == 0) return o; d--; }
+        }
+        return -1;
+      }
+      bool changed = false;
+      for (int c = 0, guard = 0; c < lines.Count && guard < 5000; c++)
+      {
+        if (lines[c].Trim() != "}") continue;
+        int ind = Ind(lines[c]);
+        int n = c + 1; while (n < lines.Count && lines[n].Trim().Length == 0) n++;
+        if (n >= lines.Count) continue;
+        string nt = lines[n].Trim();
+        if (nt == "else" || nt.StartsWith("else if (", StringComparison.Ordinal)) continue;
+        // S: up to three plain statements, or up to eight ending in a return (nothing after it runs then)
+        var s = new List<int>();
+        int q = n;
+        bool returns = false;
+        for (; q < lines.Count; q++)
+        {
+          string t = lines[q].Trim();
+          if (t.Length == 0) continue;
+          if (Ind(lines[q]) != ind) break;
+          if (t.StartsWith("return", StringComparison.Ordinal) && t.EndsWith(";", StringComparison.Ordinal) && t.Length <= 260)
+          {
+            s.Add(q); q++; returns = true;
+            while (q < lines.Count && lines[q].Trim().Length == 0) q++;
+            break;
+          }
+          if (!Plain(t)) break;
+          s.Add(q);
+          if (s.Count > 8) break;
+        }
+        if (s.Count == 0 || s.Count > (returns ? 8 : 3) || q >= lines.Count) continue;
+        // J after S
+        string? join = null;
+        var lm = LabelLine.Match(lines[q]);
+        if (lm.Success && Ind(lines[q]) == ind - 2) join = lm.Groups[1].Value;
+        else if (lines[q].Trim() == "}" && Ind(lines[q]) < ind) join = FallsTo(lines, q);
+        if (join == null) continue;
+        // the if-chain that ends at c
+        var branches = new List<(int open, int close)>();
+        int close = c, start = -1; bool hasElse = false, ok = true;
+        while (true)
+        {
+          int open = Open(close);
+          if (open < 1 || Ind(lines[open - 1]) != ind) { ok = false; break; }
+          string head = lines[open - 1].Trim();
+          branches.Insert(0, (open, close));
+          if (branches.Count == 1) hasElse = head == "else";
+          if (head.StartsWith("if (", StringComparison.Ordinal)) { start = open - 1; break; }
+          if (head != "else" && !head.StartsWith("else if (", StringComparison.Ordinal)) { ok = false; break; }
+          int p = open - 2; while (p >= 0 && lines[p].Trim().Length == 0) p--;
+          if (p < 0 || lines[p].Trim() != "}" || Ind(lines[p]) != ind) { ok = false; break; }
+          close = p;
+        }
+        if (!ok || branches.Count > (returns ? 3 : 12)) continue;
+        // a node of a hash switch's search tree (if (v <= K) / if (v != K) without else): HashSwitches rebuilds those
+        // into a switch and must find them as they are
+        if (branches.Count == 1 && !hasElse && HashTreeNode.IsMatch(lines[start].Trim())) continue;
+        bool jumps = false;
+        for (int z = start; z < c && !jumps; z++) jumps = lines[z].Contains("goto " + join + ";");
+        if (!jumps) continue;
+        var sText = s.Select(i => lines[i].Trim()).ToList();
+        string pad = new string(' ', ind), inner = new string(' ', ind + 4);
+        for (int i = s.Count - 1; i >= 0; i--) lines.RemoveAt(s[i]);
+        if (!hasElse)
+        {
+          var e = new List<string> { pad + "else", pad + "{" };
+          e.AddRange(sText.Select(x => inner + x));
+          e.Add(pad + "}");
+          lines.InsertRange(c + 1, e);
+        }
+        for (int b = branches.Count - 1; b >= 0; b--)
+        {
+          var (open, cl) = branches[b];
+          int last = cl - 1; while (last > open && lines[last].Trim().Length == 0) last--;
+          if (last > open && Ind(lines[last]) == ind + 4 && IsTerminator(lines[last].Trim())) continue;
+          lines.InsertRange(cl, sText.Select(x => inner + x));
+        }
+        changed = true;
+        guard++;
+        c = start - 1;   // the copies may end inner chains the same way
+      }
+      return changed;
+    }
+
+    /// <summary>
+    /// A search loop: loop { ... sN = x; goto J; ... }  sN = V;  J:   (V a constant, sN used nowhere else in the
+    /// loop, the jumps not inside an inner loop or switch)  ->  sN = V; loop { ... sN = x; break; ... }  J:
+    /// Leaving the loop any other way still finds V in sN, as before. Returns true if anything changed.
+    /// </summary>
+    private static bool LoopValueBreak(List<string> lines)
+    {
+      static int Ind(string l) => l.Length - l.TrimStart().Length;
+      bool changed = false;
+      for (int c = 0; c < lines.Count; c++)
+      {
+        string ct = lines[c].Trim();
+        if (ct != "}" && !(ct.StartsWith("} while (", StringComparison.Ordinal) && ct.EndsWith(");", StringComparison.Ordinal))) continue;
+        int ind = Ind(lines[c]);
+        // the loop's head
+        int open = -1, d = 0;
+        for (int o = c - 1; o >= 0; o--)
+        {
+          if (Ind(lines[o]) != ind) continue;
+          string ot = lines[o].Trim();
+          if (ot == "}" || ot.StartsWith("} while", StringComparison.Ordinal)) d++;
+          else if (ot == "{") { if (d == 0) { open = o; break; } d--; }
+        }
+        if (open < 1 || Ind(lines[open - 1]) != ind) continue;
+        string head = lines[open - 1].Trim();
+        bool isDo = head == "do";
+        if (isDo != ct.StartsWith("} while", StringComparison.Ordinal)) continue;
+        if (!isDo && !head.StartsWith("while (", StringComparison.Ordinal) && !head.StartsWith("for (", StringComparison.Ordinal) &&
+            !head.StartsWith("foreach (", StringComparison.Ordinal)) continue;
+        // sN = V; after it, then J
+        int n = c + 1; while (n < lines.Count && lines[n].Trim().Length == 0) n++;
+        if (n >= lines.Count || Ind(lines[n]) != ind) continue;
+        var dv = DefaultValue.Match(lines[n].Trim());
+        if (!dv.Success) continue;
+        string v = dv.Groups[1].Value;
+        int q = n + 1; while (q < lines.Count && lines[q].Trim().Length == 0) q++;
+        if (q >= lines.Count) continue;
+        string? join = null;
+        var lm = LabelLine.Match(lines[q]);
+        if (lm.Success && Ind(lines[q]) == ind - 2) join = lm.Groups[1].Value;
+        else if (lines[q].Trim() == "}" && Ind(lines[q]) < ind) join = FallsTo(lines, q);
+        if (join == null) continue;
+        // the jumps to J in the loop: each right after sN = ...;, bound to this loop; sN nowhere else
+        var body = lines.GetRange(open + 1, c - open - 1);
+        var vRe = new System.Text.RegularExpressions.Regex(@"\b" + v + @"\b");
+        if (vRe.IsMatch(head) || vRe.IsMatch(ct)) continue;
+        var sites = new List<int>();
+        bool ok = true;
+        for (int k = 0; k < body.Count && ok; k++)
+        {
+          string t = body[k].Trim();
+          if (t == "goto " + join + ";")
+          {
+            int p = k - 1; while (p >= 0 && body[p].Trim().Length == 0) p--;
+            ok = p >= 0 && Ind(body[p]) == Ind(body[k]) && body[p].Trim().StartsWith(v + " = ", StringComparison.Ordinal) &&
+                 !InsideLoopOrSwitch(body, k);
+            sites.Add(k);
+            continue;
+          }
+          if (t.Contains("goto " + join + ";")) { ok = false; break; }   // a conditional jump: no value set before it
+          if (!vRe.IsMatch(t)) continue;
+          // sN only as the value set right before such a jump
+          int nx = k + 1; while (nx < body.Count && body[nx].Trim().Length == 0) nx++;
+          ok = t.StartsWith(v + " = ", StringComparison.Ordinal) && !vRe.IsMatch(t.Substring(v.Length + 3)) &&
+               nx < body.Count && body[nx].Trim() == "goto " + join + ";";
+        }
+        if (!ok || sites.Count == 0) continue;
+        foreach (int k in sites) lines[open + 1 + k] = lines[open + 1 + k].Replace("goto " + join + ";", "break;");
+        string def = lines[n];
+        lines.RemoveAt(n);
+        lines.Insert(open - 1, def);
+        changed = true;
+        c++;   // the inserted line shifted the loop down by one
+      }
+      return changed;
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex DefaultValue =
+      new System.Text.RegularExpressions.Regex(@"^(s\d+) = (?:-?0x[0-9A-F]+|-?\d+(?:\.\d+)?f?|null|true|false);$");
+
+    /// <summary>
+    /// if (c) { x = a; } else { x = b; }  ->  x = c ? a : b;   (x = c; / x = !c; for 1 and 0 when c is a truth value).
+    /// Only for stack temporaries and locals, so nested chains become nested ?:. Returns true if anything changed.
+    /// </summary>
+    private static bool AssignChoices(List<string> lines)
+    {
+      static int Ind(string l) => l.Length - l.TrimStart().Length;
+      bool changed = false;
+      for (int k = 0; k + 7 < lines.Count; k++)
+      {
+        var h = System.Text.RegularExpressions.Regex.Match(lines[k], @"^(\s*)(?:else )?if \((.*)\)$");
+        if (!h.Success || lines[k].TrimStart().StartsWith("else", StringComparison.Ordinal)) continue;
+        int ind = h.Groups[1].Value.Length;
+        if (lines[k + 1].Trim() != "{" || lines[k + 3].Trim() != "}" || lines[k + 4].Trim() != "else" ||
+            lines[k + 5].Trim() != "{" || lines[k + 7].Trim() != "}") continue;
+        if (Ind(lines[k + 1]) != ind || Ind(lines[k + 3]) != ind || Ind(lines[k + 4]) != ind || Ind(lines[k + 5]) != ind ||
+            Ind(lines[k + 7]) != ind || Ind(lines[k + 2]) != ind + 4 || Ind(lines[k + 6]) != ind + 4) continue;
+        var a = ChoiceAssign.Match(lines[k + 2].Trim());
+        var b = ChoiceAssign.Match(lines[k + 6].Trim());
+        if (!a.Success || !b.Success || a.Groups[1].Value != b.Groups[1].Value) continue;
+        string x = a.Groups[1].Value, va = a.Groups[2].Value, vb = b.Groups[2].Value, c = DeMorgan(h.Groups[2].Value);
+        if (va.Contains(" = ") || vb.Contains(" = ")) continue;
+        string text;
+        if (va == "1" && vb == "0" && IsBoolText(c)) text = c;
+        else if (va == "0" && vb == "1" && IsBoolText(c))
+        {
+          // !f() is 0 or 1, f() itself need not be
+          string n = NotText(c);
+          text = IsBoolText(n) ? n : BoolValue(n);
+        }
+        else
+        {
+          // a negated test reads better turned round, and a nested choice then stands in the else part, where it
+          // needs no brackets: a == 1 ? x : a == 2 ? y : z
+          var ne = System.Text.RegularExpressions.Regex.Match(c, @"^([^&|?!=<>()]+|[\w.\[\]>-]+(?:\([^()]*\))?) != ([^&|?!=<>]+)$");
+          if (ne.Success)
+          {
+            c = ne.Groups[1].Value + " == " + ne.Groups[2].Value;
+            (va, vb) = (vb, va);
+          }
+          else if (c.StartsWith("!", StringComparison.Ordinal) && !c.StartsWith("!(", StringComparison.Ordinal) && IsPrimaryText(c.Substring(1)))
+          {
+            c = c.Substring(1);
+            (va, vb) = (vb, va);
+          }
+          string cc = c.Contains(" ? ") || c.Contains(" = ") || c.Contains(" || ") ? "(" + c + ")" : c;
+          string aa = va.Contains(" ? ") ? "(" + va + ")" : va;
+          text = cc + " ? " + aa + " : " + vb;
+        }
+        if (text.Length > 240) continue;
+        lines[k] = h.Groups[1].Value + x + " = " + text + ";";
+        lines.RemoveRange(k + 1, 7);
+        changed = true;
+        k = Math.Max(-1, k - 9);   // an enclosing if/else may match now
+      }
+      return changed;
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex ChoiceAssign =
+      new System.Text.RegularExpressions.Regex(@"^((?:s|local)\d+) = (.+);$");
 
     /// <summary>
     /// Jumps out of a loop: to where the loop is left (the label its exit falls to) -> break; to the end of its body

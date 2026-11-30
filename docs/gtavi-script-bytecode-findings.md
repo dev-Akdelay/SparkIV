@@ -7,7 +7,7 @@
 | area | state |
 |---|---|
 | decoding | all 745 story scripts + main script, 32.5 M instructions, 0 decode errors, 0 bad jumps |
-| structure | if/else, while/do/for/foreach, switch, break/continue; boolean, copy-propagation and struct-literal passes; since 2026-11-28 hash switches, switch joins, tail duplication, block moves and if/loop recovery. Story scripts: 166,856 gotos left (from 768,506) |
+| structure | if/else, while/do/for/foreach, switch, break/continue; boolean, copy-propagation and struct-literal passes; since 2026-11-28 hash switches, switch joins, tail duplication, block moves and if/loop recovery; since 2026-11-30 merged values (`?:`, search loops with `break`). Story scripts: 92,194 gotos left (from 768,506); 96.9 % of the 569,543 functions have none |
 | stack analysis | story scripts 18,862 unresolved slots in 221 scripts (generic code with runtime sizes) |
 | functions | main script: 2,240 by method name, 293 as `Type::vN`; story scripts named via vtables (`Type::vN`) |
 | method names | 414 (86 sure, rest likely/guessed) |
@@ -170,6 +170,39 @@ VM model:
    No new gotos to missing labels (still 9); stack underflows unchanged (18,622). Largest open shape: values merged
    by jumps (`s0 = 1; goto J; … s0 = 0; J: if (!s0)`, about 34,000 gotos), compiled `&&` / `||` / `?:` that need
    the structuring itself to handle values.
+
+8. Values merged by jumps (2026-11-30, afternoon). Most of them are not `&&` / `||` expressions but functions the
+   compiler inlined: their result goes into a stack temporary at every early return and jumps to the end
+   (`s0 = 1; goto J; … s0 = 0; J: local0 = s0;`). Four passes in the same rounds:
+
+   - **Value sinks.** `L: s0 = 0; J:` (only stack temporaries set, falling into the next label) is copied to every
+     jump to L (`goto L` → `s0 = 0; goto J`). The block goes when nothing falls into it and nothing else jumps to it.
+   - **Tails into branches.** `if (…) { … goto J; … } [else …] S; J:` with S up to three plain statements (or up to
+     eight ending in a return; J may also be where the blocks after S fall to) → S copied to the end of every branch
+     that does not end in a jump, an `else` added for it. The jumps then end their branches and become if/else. Not
+     for the search-tree nodes of hash switches (`if (v <= K)` / `if (v != K)` without else), which `HashSwitches`
+     needs as they are.
+   - **Search loops.** `loop { … sN = x; goto J; … } sN = V; J:` (V a constant, sN used nowhere else in the loop, the
+     jumps not inside an inner loop or switch) → `sN = V; loop { … sN = x; break; … }`.
+   - **Choices.** `if (c) { x = a; } else { x = b; }` → `x = c ? a : b;` (`x = c;` / `x = !c;` for 1/0 when c is a
+     truth value, else `c != 0`); a negated test is turned round so that nested choices read as a chain
+     (`a == 1 ? x : a == 2 ? y : z`); `!(a != 1 && a != 2)` → `a == 1 || a == 2`, also in if conditions. After the
+     rounds, temporaries used once are inlined again.
+   - **Bug fix (older):** IfGotos took `else if` for the end of an if and turned `if (c) { goto L; } else if …` into
+     `if (c) goto L;` with a dangling `else if` (1 place before, more with the new passes).
+
+   | | before | after |
+   |---|---|---|
+   | gotos | 118,048 | 92,194 (−22 %) |
+   | labels | 60,514 | 42,147 (−30 %) |
+   | lines | 17.12 M | 16.02 M (−6 %) |
+
+   Checks over all 745 story scripts (scratch `sanity.py`, `danglingelse.py`, `semdiff.py`): gotos to missing labels
+   still 9, no `else` without its `if`, no `break` outside a loop or switch, braces balanced, no more unreachable lines
+   after jumps than before, and in all 569,543 functions the same set of called functions with and without the new
+   passes (`SPARKIV_NO_VALUE_PASSES=1` turns them off). Stack underflows 18,628 (copies count too). Open: early
+   returns of inlined functions whose tail is longer than eight lines (copying more would read worse than the jump),
+   and jumps out of nested loops.
 
    **Known issue (older than these passes):** in 9 functions a switch case jumps to a loop's continue point
    (`case 0: case 9: goto L_04BC33;` in 00250 func_2194). The structuring phase removes that label but prints the
