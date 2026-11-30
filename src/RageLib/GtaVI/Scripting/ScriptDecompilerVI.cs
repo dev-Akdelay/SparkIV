@@ -1326,7 +1326,8 @@ namespace RageLib.GtaVI.Scripting
           if (t.Length == 0) continue;
           if (LabelLine.IsMatch(lines[e]) || Ind(lines[e]) <= li) break;
           if (Ind(lines[e]) != li + 2 || t == "{" || t == "}" || t.EndsWith(")", StringComparison.Ordinal) || t.Contains("goto ") ||
-              t == "break;" || t == "continue;" || t.StartsWith("case ", StringComparison.Ordinal) || t.StartsWith("default:", StringComparison.Ordinal)) { ok = false; break; }
+              t.EndsWith("break;", StringComparison.Ordinal) || t.EndsWith("continue;", StringComparison.Ordinal) ||
+              t.StartsWith("case ", StringComparison.Ordinal) || t.StartsWith("default:", StringComparison.Ordinal)) { ok = false; break; }
           body.Add(t);
           if (t.StartsWith("return", StringComparison.Ordinal)) { e++; break; }
         }
@@ -1432,7 +1433,10 @@ namespace RageLib.GtaVI.Scripting
         for (int q = la + 1; q <= last && !bad; q++)
         {
           string t = lines[q].Trim();
-          bad = t == "break;" || t == "continue;" || LabelLine.IsMatch(lines[q]) || t.StartsWith("case ", StringComparison.Ordinal) || t.StartsWith("default:", StringComparison.Ordinal);
+          // a break / continue (also "if (c) break;") not bound inside the block would bind to another loop at the
+          // jump's place
+          bad = LeavesRange(lines, la + 1, q) || LabelLine.IsMatch(lines[q]) ||
+                t.StartsWith("case ", StringComparison.Ordinal) || t.StartsWith("default:", StringComparison.Ordinal);
         }
         if (bad) continue;
         // the jump must not sit inside a loop or switch that the block is outside of (break/continue are excluded,
@@ -1640,8 +1644,10 @@ namespace RageLib.GtaVI.Scripting
           var body = lines.GetRange(a + 1, b - a - 1);
           var s = lines.GetRange(b + 1, test - b - 1);
           bool hasLoop = body.Concat(s).Any(x => { string t = x.TrimStart(); return t.StartsWith("while (", StringComparison.Ordinal) || t.StartsWith("for (", StringComparison.Ordinal) || t.StartsWith("foreach (", StringComparison.Ordinal) || t == "do"; });
-          // a break or continue (also "if (c) break;") binds to an outer loop now and would bind to the new one
-          if (body.Concat(s).Any(x => { string t = x.TrimEnd(); return t.EndsWith("break;", StringComparison.Ordinal) || t.EndsWith("continue;", StringComparison.Ordinal); })) continue;
+          // a break or continue (also "if (c) break;") that binds to an outer loop now would bind to the new one
+          bool leaves = false;
+          for (int q = a + 1; q < test && !leaves; q++) leaves = LeavesRange(lines, a + 1, q);
+          if (leaves) continue;
           int innerB = body.Count(x => x.Contains("goto " + labelB + ";"));
           if (s.Any(x => x.Contains("goto ")) || (innerB > 0 && hasLoop)) continue;
           if (!refs0.TryGetValue(labelB, out int rb) || rb != 1 + innerB) continue;
@@ -2231,6 +2237,35 @@ namespace RageLib.GtaVI.Scripting
         if (lm.Success && !used.Contains(lm.Groups[1].Value)) { lines.RemoveAt(k); removed = true; }
       }
       return removed;
+    }
+
+    /// <summary>
+    /// Whether line <paramref name="k"/> is a break or continue that does not bind inside lines
+    /// <paramref name="from"/>..k (no loop, or for a break no loop or switch, encloses it there): moving or wrapping
+    /// those lines would change what it leaves.
+    /// </summary>
+    private static bool LeavesRange(List<string> lines, int from, int k)
+    {
+      static int Ind(string l) => l.Length - l.TrimStart().Length;
+      string t = lines[k].Trim();
+      bool isBreak = t == "break;" || t.EndsWith(" break;", StringComparison.Ordinal);
+      bool isCont = t == "continue;" || t.EndsWith(" continue;", StringComparison.Ordinal);
+      if (!isBreak && !isCont) return false;
+      bool Owns(string head) => IsLoopOrSwitchHead(head) && (isBreak || !head.StartsWith("switch (", StringComparison.Ordinal));
+      if (Owns(t)) return false;   // "while (c) break;"
+      int cur = Ind(lines[k]);
+      for (int j = k - 1; j >= from; j--)
+      {
+        string jt = lines[j].Trim();
+        if (jt.Length == 0) continue;
+        int ij = Ind(lines[j]);
+        if (ij >= cur) continue;
+        if (jt == "{") { cur = ij + 1; continue; }
+        if (LabelLine.IsMatch(lines[j])) continue;
+        if (Owns(jt)) return false;
+        cur = ij;
+      }
+      return true;
     }
 
     private static bool IsLoopOrSwitchHead(string t) =>
