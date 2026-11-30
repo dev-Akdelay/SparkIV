@@ -41,6 +41,51 @@ static class Program
             string dir = args.Length > 1 && !args[1].StartsWith("--") ? args[1] : Path.Combine(AppContext.BaseDirectory, "cases");
             return Cases(dir, args.Contains("--update"));
         }
+        if (args.Length >= 4 && args[0] == "opcode")
+        {
+            // opcode <folder> <exe> <number>: operand bytes of every occurrence, and the instructions around a sample
+            var codec = ScriptCodecVI.FromExecutable(args[2]);
+            int op = int.Parse(args[3]);
+            var operands = new Dictionary<string, int>();
+            int shown = 0;
+            foreach (var f in Directory.GetFiles(args[1], "*.zscript"))
+            {
+                var p = Open(f);
+                if (p == null) continue;
+                var list = ScriptDisassemblerVI.Decode(p, codec, out _);
+                for (int i = 0; i < list.Count; i++)
+                {
+                    if (list[i].Opcode != op) continue;
+                    string k = list[i].Operands.Length + " bytes: " + Convert.ToHexString(list[i].Operands);
+                    operands[k] = operands.TryGetValue(k, out int n) ? n + 1 : 1;
+                    if (i + 1 < list.Count)
+                    {
+                        var nx = list[i + 1];
+                        string nk = "next: " + OpcodesVI.Spec[nx.Opcode].Name + (OpcodesVI.Spec[nx.Opcode].Kind is OpKindVI.StoreLocals or OpKindVI.StoreArgs ? " " + Convert.ToHexString(nx.Operands) : "");
+                        operands[nk] = operands.TryGetValue(nk, out int m) ? m + 1 : 1;
+                    }
+                    if (shown++ < 6)
+                    {
+                        Console.WriteLine($"-- {Path.GetFileName(f)} @ {list[i].Offset:X6}");
+                        for (int j = Math.Max(0, i - 6); j < Math.Min(list.Count, i + 4); j++)
+                            Console.WriteLine($"   {(j == i ? ">" : " ")} {list[j].Offset:X6} {list[j].Opcode,4} {OpcodesVI.Spec[list[j].Opcode].Name,-20} {Convert.ToHexString(list[j].Operands)}");
+                    }
+                }
+            }
+            foreach (var kv in operands.OrderByDescending(k => k.Value).Take(20)) Console.WriteLine($"{kv.Value,8:N0}  {kv.Key}");
+            return 0;
+        }
+        if (args.Length >= 3 && args[0] == "underflows")
+        {
+            // where the "?" (slots taken from an empty stack) come from: instruction and the inferred effect before it
+            var counts = new ConcurrentDictionary<string, int>();
+            ScriptDecompilerVI.UnderflowProbe = what => counts.AddOrUpdate(what, 1, (_, n) => n + 1);
+            Scripts(args[1], args[2], null, false);
+            ScriptDecompilerVI.UnderflowProbe = null;
+            Console.WriteLine($"{counts.Values.Sum():N0} slots from an empty stack:");
+            foreach (var kv in counts.OrderByDescending(k => k.Value).Take(40)) Console.WriteLine($"{kv.Value,8:N0}  {kv.Key}");
+            return 0;
+        }
         if (args.Length >= 3 && args[0] == "scripts")
         {
             int di = Array.IndexOf(args, "--dump");

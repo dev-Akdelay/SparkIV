@@ -150,6 +150,13 @@ namespace RageLib.GtaVI.Scripting
       set => FunctionWriter.NoGotoPasses = value;
     }
 
+    /// <summary>For tools/DecompilerCheck: called for every slot taken from an empty stack ("?" in the text).</summary>
+    public static Action<string>? UnderflowProbe
+    {
+      get => FunctionWriter.UnderflowProbe;
+      set => FunctionWriter.UnderflowProbe = value;
+    }
+
     /// <summary>For comparisons: turns the merged-value passes off (also SPARKIV_NO_VALUE_PASSES=1).</summary>
     public static bool ValuePassesOff
     {
@@ -331,6 +338,7 @@ namespace RageLib.GtaVI.Scripting
       foreach (var ins in _list)
         if (OpcodesVI.Spec[ins.Opcode].Kind == OpKindVI.Switch) _switches[ins.Offset] = ScriptDecompilerVI.SwitchCases(_program, ins);
 
+      ArrayGroups();
       Infer();
 
       var sb = new StringBuilder(_list.Count * 24);
@@ -367,6 +375,100 @@ namespace RageLib.GtaVI.Scripting
     // ── stack effects ────────────────────────────────────────────────────
 
     private readonly HashSet<string> _unknownKeys = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// "a3" / "l5" for a push of an argument (never written in the function) or a local (written at most once);
+    /// null for anything else.
+    /// </summary>
+    private static string? VarName(InstructionVI p, Dictionary<string, int> writes)
+    {
+      var sp = OpcodesVI.Spec[p.Opcode];
+      if (sp.Kind is not (OpKindVI.PushArg or OpKindVI.PushLocal) || sp.Size == 16) return null;
+      string v = (sp.Kind == OpKindVI.PushArg ? "a" : "l") + (sp.Index >= 0 ? (int)sp.Index : Op.W(p, 0, sp.Wide));
+      int wn = writes.TryGetValue(v, out int c) ? c : 0;
+      return wn <= (sp.Kind == OpKindVI.PushArg ? 0 : 1) ? v : null;
+    }
+
+    /// <summary>ARRAY_LOAD_N offset -> shared unknown of all loads from the same array variable in its function.</summary>
+    private readonly Dictionary<int, string> _arrayKeys = new Dictionary<int, string>();
+
+    /// <summary>
+    /// ARRAY_LOAD_N carries no element size (generic code reads it from the array at run time), so each load is an
+    /// unknown of the inference. A variable has one element type, though: the loads whose array comes straight from the
+    /// same argument or local of a function get one unknown, and a load whose size shows (the next instruction stores
+    /// three slots) settles the others. The array is the second slot from the top; it is traced back through the
+    /// instructions with known effects of the same block.
+    /// </summary>
+    private void ArrayGroups()
+    {
+      foreach (var f in _funcs)
+      {
+        // how often each argument / local is written; a local written twice may be a reused slot of another variable
+        // (another type), and one whose address is taken may be written through it: those are not grouped
+        var writes = new Dictionary<string, int>(StringComparer.Ordinal);
+        bool any = false;
+        for (int i = f.First; i < f.End; i++)
+        {
+          var p = _list[i];
+          var ps = OpcodesVI.Spec[p.Opcode];
+          switch (ps.Kind)
+          {
+            case OpKindVI.ArrayLoadN: any = true; break;
+            case OpKindVI.StoreArg: case OpKindVI.StoreLocal: case OpKindVI.StoreLocalKeep:
+            {
+              string k = (ps.Kind == OpKindVI.StoreArg ? "a" : "l") + (ps.Index >= 0 ? (int)ps.Index : Op.W(p, 0, ps.Wide));
+              writes[k] = (writes.TryGetValue(k, out int n) ? n : 0) + 1;
+              break;
+            }
+            case OpKindVI.StoreArgs: case OpKindVI.StoreLocals:
+            {
+              int start = Op.W(p, 0, ps.Wide), cnt = ps.Wide == 2 ? Op.U16(p, 2) : Op.U8(p, 1);
+              for (int v = start; v < start + cnt; v++)
+              {
+                string k = (ps.Kind == OpKindVI.StoreArgs ? "a" : "l") + v;
+                writes[k] = (writes.TryGetValue(k, out int n) ? n : 0) + 1;
+              }
+              break;
+            }
+            case OpKindVI.ArgAddr: case OpKindVI.LocalAddr:
+              writes[(ps.Kind == OpKindVI.ArgAddr ? "a" : "l") + Op.W(p, 0, ps.Wide)] = 99;
+              break;
+          }
+        }
+        if (!any) continue;
+        for (int i = f.First; i < f.End; i++)
+        {
+          var ins = _list[i];
+          if (OpcodesVI.Spec[ins.Opcode].Kind != OpKindVI.ArrayLoadN) continue;
+          int t = 1;   // 0 = index (top), 1 = array
+          for (int k = i - 1; k >= f.First && k >= i - 40; k--)
+          {
+            var p = _list[k];
+            var pk = OpcodesVI.Spec[p.Opcode].Kind;
+            if (pk is OpKindVI.Jump or OpKindVI.JumpIf or OpKindVI.JumpCmp or OpKindVI.Switch or OpKindVI.Return) break;
+            if (pk == OpKindVI.ArrayLoadN || !Effect(p, out int pop, out int push, out _)) break;
+            if (t < push)
+            {
+              // produced here: an argument or local (written at most once), a field of one (this->items), a field of
+              // this, or a static names the array; the field or static has one type too
+              string? name = push == 1 ? VarName(p, writes) : null;
+              if (name == null && push == 1 && pop == 1 && pk == OpKindVI.LoadField && k - 1 >= f.First)
+              {
+                var b = _list[k - 1];
+                string? baseName = Effect(b, out int bp, out int bpush, out _) && bp == 0 && bpush == 1 ? VarName(b, writes) : null;
+                if (baseName != null) name = baseName + "." + p.Opcode.ToString(CultureInfo.InvariantCulture) + ":" + Convert.ToHexString(p.Operands);
+              }
+              if (name == null && push == 1 && pop == 0 && pk is OpKindVI.ThisField or OpKindVI.StaticLoad && !writes.ContainsKey("a0"))
+                name = p.Opcode.ToString(CultureInfo.InvariantCulture) + ":" + Convert.ToHexString(p.Operands);
+              if (name != null) _arrayKeys[ins.Offset] = "387@" + f.Offset.ToString("X", CultureInfo.InvariantCulture) + ":" + name;
+              break;
+            }
+            t = t - push + pop;
+          }
+        }
+      }
+    }
+
 
     /// <summary>
     /// Stack effect of an instruction. Returns false when it depends on an unknown
@@ -407,8 +509,9 @@ namespace RageLib.GtaVI.Scripting
         case OpKindVI.StaticLoad: push = w; return true;
         case OpKindVI.StaticAddr: push = 1; return true;
         case OpKindVI.StaticStore: pop = w; return true;
-        case OpKindVI.StaticLoadN: push = Op.Slots(s.Wide == 2 ? Op.U8(ins, 3) : Op.U16(ins, 5)); return true;
-        case OpKindVI.StaticStoreN: pop = Op.Slots(s.Wide == 2 ? Op.U8(ins, 3) : Op.U16(ins, 5)); return true;
+        // short form: u8 program, u8 offset, u8 size; long form: u8 program, u32 offset, u16 size
+        case OpKindVI.StaticLoadN: push = Op.Slots(s.Wide == 2 ? Op.U8(ins, 2) : Op.U16(ins, 5)); return true;
+        case OpKindVI.StaticStoreN: pop = Op.Slots(s.Wide == 2 ? Op.U8(ins, 2) : Op.U16(ins, 5)); return true;
         case OpKindVI.GlobalStoreN: pop = Op.Slots(Op.U16(ins, 5)); return true;
         case OpKindVI.AllocTemp:
         {
@@ -443,7 +546,8 @@ namespace RageLib.GtaVI.Scripting
           return false;
         }
         case OpKindVI.ArrayLoadN:
-          key = "387@" + ins.Offset.ToString("X", CultureInfo.InvariantCulture);
+          // loads from the same array variable of a function share one element size (ArrayGroups)
+          key = _arrayKeys.TryGetValue(ins.Offset, out var group) ? group : "387@" + ins.Offset.ToString("X", CultureInfo.InvariantCulture);
           pop = 2;
           if (_solved.TryGetValue(key, out int an)) { push = Math.Max(0, an + 2); key = null; return true; }
           return false;
@@ -642,6 +746,27 @@ namespace RageLib.GtaVI.Scripting
             assign.Add((kv.Key, kv.Value.OrderByDescending(x => x.Value).ThenBy(x => Math.Abs(x.Key)).First().Key));
         foreach (var (k, v) in assign) _solved[k] = v;
       }
+      // unknowns still open with a lower bound from "the stack never underflows" take it (the rounds fall back to the
+      // bounds only when no votes are left anywhere, which a large program may not reach)
+      for (int pass = 0; pass < 8; pass++)
+      {
+        var lowerEnd = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var q in atLeastZero)
+        {
+          int cst = q.C; string? only = null; int coef = 0; int open = 0;
+          foreach (var kv in q.V)
+          {
+            if (_solved.TryGetValue(kv.Key, out int v)) cst += v * kv.Value;
+            else { open++; only = kv.Key; coef = kv.Value; }
+          }
+          if (open != 1 || coef <= 0) continue;
+          int lb = (int)Math.Ceiling(-cst / (double)coef);
+          if (lb > MinValue(only!) && (!lowerEnd.TryGetValue(only!, out int have) || lb > have)) lowerEnd[only!] = lb;
+        }
+        var add = lowerEnd.Where(kv => !_solved.ContainsKey(kv.Key) && !kv.Key.StartsWith("vret:", StringComparison.Ordinal)).ToList();
+        if (add.Count == 0) break;
+        foreach (var kv in add) _solved[kv.Key] = kv.Value;
+      }
       // virtual calls never seen in a decisive context: majority of the same result code
       var byCode = _solved.Where(kv => kv.Key.StartsWith("vret:", StringComparison.Ordinal))
         .GroupBy(kv => kv.Key.Substring(kv.Key.LastIndexOf(':') + 1))
@@ -667,6 +792,7 @@ namespace RageLib.GtaVI.Scripting
     internal List<(int value, int target)> Cases(int offset) => _switches.TryGetValue(offset, out var c) ? c : new List<(int, int)>();
     internal string NativeName(uint rva) => ScriptDisassemblerVI.NativeName(_codec, rva, _names);
     internal int Solved(string key) => _solved.TryGetValue(key, out int v) ? v : 0;
+    internal bool IsSolved(string key) => _solved.ContainsKey(key);
 
     /// <summary>Stack effect with inferred unknowns filled in (unresolved ones count as 0).</summary>
     internal void ResolvedEffect(InstructionVI ins, out int pop, out int push)
@@ -3310,7 +3436,12 @@ namespace RageLib.GtaVI.Scripting
       var r = new List<Slot>(n);
       for (int i = 0; i < n; i++)
       {
-        if (_stack.Count == 0) { r.Add(new Slot(new Expr("?"), 0)); continue; }
+        if (_stack.Count == 0)
+        {
+          r.Add(new Slot(new Expr("?"), 0));
+          if (UnderflowProbe != null) UnderflowProbe(DescribeUnderflow());
+          continue;
+        }
         r.Add(_stack[^1]);
         _stack.RemoveAt(_stack.Count - 1);
       }
@@ -3549,6 +3680,37 @@ namespace RageLib.GtaVI.Scripting
 
     private void Ref(int target) => _refs[target] = (_refs.TryGetValue(target, out int n) ? n : 0) + 1;
 
+    /// <summary>For tools/DecompilerCheck: told about every slot taken from an empty stack (a "?" in the text).</summary>
+    internal static Action<string>? UnderflowProbe;
+    private int _curIndex;
+    private bool _curUnreachable;
+
+    /// <summary>
+    /// What an underflow happened at: the instruction, whether its block was found unreachable, and the nearest
+    /// instruction before it whose stack effect was inferred (the likely cause).
+    /// </summary>
+    private string DescribeUnderflow()
+    {
+      var list = _d.List;
+      var ins = list[_curIndex];
+      string cause = "none";
+      for (int k = _curIndex - 1; k >= _f.First; k--)
+      {
+        if (_d.Effect(list[k], out _, out _, out string? key)) continue;
+        string kk = key!;
+        // group keys of one kind: method ids and offsets differ per call
+        if (kk.StartsWith("vret:", StringComparison.Ordinal)) kk = "vret:*:" + kk.Substring(kk.LastIndexOf(':') + 1);
+        else if (kk.StartsWith("387@", StringComparison.Ordinal)) kk = "387@*";
+        else if (kk.StartsWith("call:", StringComparison.Ordinal)) kk = "call:*";
+        else if (kk.StartsWith("iret:", StringComparison.Ordinal)) kk = "iret:*";
+        else if (kk.Contains(':')) kk = kk.Substring(0, kk.IndexOf(':')) + ":" + (kk.EndsWith(":*", StringComparison.Ordinal) ? "*" : "operands");
+        cause = kk + (_d.Solved(key!) != 0 || _d.IsSolved(key!) ? "" : " (unsolved)");
+        break;
+      }
+      return "at " + ins.Opcode.ToString(CultureInfo.InvariantCulture) + " " + OpcodesVI.Spec[ins.Opcode].Kind +
+             (_curUnreachable ? " | unreachable block" : "") + " | inferred before: " + cause;
+    }
+
     private void Translate()
     {
       var list = _d.List;
@@ -3579,11 +3741,13 @@ namespace RageLib.GtaVI.Scripting
       for (int i = _f.First; i < _f.End; i++)
       {
         var ins = list[i];
+        _curIndex = i;
         if (leaders.Contains(i) && i != _f.First)
         {
           if (fallsIn) Spill(ins.Offset);
           _out.Add(new LabelN(ins.Offset));
           _stack = new List<Slot>();
+          _curUnreachable = !depth.ContainsKey(i);
           if (depth.TryGetValue(i, out int dd))
           {
             var layout = _layouts.TryGetValue(ins.Offset, out var l) && l.Sum() == dd ? l : Enumerable.Repeat(1, dd).ToList();
@@ -3954,8 +4118,9 @@ namespace RageLib.GtaVI.Scripting
         }
         case OpKindVI.StaticLoad: case OpKindVI.StaticLoadN: case OpKindVI.StaticAddr: case OpKindVI.StaticStore: case OpKindVI.StaticStoreN:
         {
+          // short forms: u8 program, u8 byte offset (N: then u8 size); long forms: u8 program, u32 offset (N: u16 size)
           int prog = Op.U8(ins, 0);
-          uint off = s.Wide == 2 ? (uint)Op.U16(ins, 1) : Op.U32(ins, 1);
+          uint off = s.Wide == 2 ? (uint)Op.U8(ins, 1) : Op.U32(ins, 1);
           string pn = prog == 0 ? "" : (_d.Link.Import(prog)?.Name ?? "prog" + prog) + ".";
           string g = pn + "static_" + off.ToString("X", CultureInfo.InvariantCulture);
           _d.ResolvedEffect(ins, out int pop, out int push);

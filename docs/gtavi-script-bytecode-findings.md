@@ -8,7 +8,7 @@
 |---|---|
 | decoding | all 745 story scripts + main script, 32.5 M instructions, 0 decode errors, 0 bad jumps |
 | structure | if/else, while/do/for/foreach, switch, break/continue; boolean, copy-propagation and struct-literal passes; since 2026-11-28 hash switches, switch joins, tail duplication, block moves and if/loop recovery; since 2026-11-30 merged values (`?:`, search loops with `break`). Story scripts: 92,194 gotos left (from 768,506); 96.9 % of the 569,543 functions have none |
-| stack analysis | story scripts 18,862 unresolved slots in 221 scripts (generic code with runtime sizes) |
+| stack analysis | story scripts 2,194 unresolved slots (was 18,862; static operands fixed, array element sizes shared per variable, 2026-11-30) |
 | functions | main script: 2,240 by method name, 293 as `Type::vN`; story scripts named via vtables (`Type::vN`) |
 | method names | 414 (86 sure, rest likely/guessed) |
 | class names | 341 (namespaces unknown) |
@@ -203,6 +203,29 @@ VM model:
    passes (`SPARKIV_NO_VALUE_PASSES=1` turns them off). Stack underflows 18,628 (copies count too). Open: early
    returns of inlined functions whose tail is longer than eight lines (copying more would read worse than the jump),
    and jumps out of nested loops.
+
+9. Stack slots (2026-11-30, evening). `DecompilerCheck underflows` counts where a `?` (a slot taken from an empty stack)
+   comes from: the instruction and the nearest inferred stack effect before it.
+
+   - **Static operands were read wrong.** The short forms are `u8 program, u8 byte offset` (`STATIC_LOAD_N` /
+     `STATIC_STORE_N`: then `u8 size`), the long forms `u8 program, u32 offset` (N: `u16 size`), e.g. `00 58 10` =
+     static 0x58, 16 bytes, and `00 D8010000 0400` = static 0x1D8, 4 bytes. Before, the short forms read a u16 offset
+     past the operands: every short static was printed as `static_0` (742 accesses in one script), and `STATIC_LOAD_N`
+     pushed nothing (its size was read past the end too), so a 16-byte handle from a static lost a slot.
+   - **Array element sizes.** `ARRAY_LOAD_N` has no operand: generic code reads the element size from the array. Each
+     load was an unknown of its own; loads from the same argument, local (written at most once), field of one, field
+     of `this` or static of a function now share one, so one load whose size shows (`local6[3] = arg0[i]`) settles
+     the others (`comparer->Compare(arg0[i], arg0[j])`).
+   - Unknowns still open after the voting rounds take their lower bound from "the stack never underflows".
+
+   | | before | after |
+   |---|---|---|
+   | unresolved slots (`?`) | 18,628 | 2,194 (−88 %) |
+   | slots from an empty stack | 26,511 | 3,782 |
+
+   Left: loads from arrays reached through expressions, result sizes of virtual calls that only the majority of their
+   result code gives (`{?, ?, ?, ?, call()}`), 236 calls of `story000` into `shared` at offsets that are no function
+   start there, and unreachable blocks (759 slots, dead code).
 
    **Known issue (older than these passes):** in 9 functions a switch case jumps to a loop's continue point
    (`case 0: case 9: goto L_04BC33;` in 00250 func_2194). The structuring phase removes that label but prints the
