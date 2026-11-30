@@ -368,6 +368,23 @@ natives; 32 with the DECORATOR natives), but most are large and mixed (818 handl
 PLAYER, MISC, WORLD, SCRIPT), as if several command files were compiled together (unity build). So the layout gives
 coarse groups, not the original namespaces.
 
+**Natives called from outside the script VM (2026-11-30).** A Lua script hook calls handlers of the Xbox Series build
+directly, with a context as above. What that showed:
+- **Finding a handler by its hash** in the mapped code: the `mov rcx, imm64` hash store, the nearest
+  `cmp dword [rcx+10h], 0` before it, and the 16-byte boundary at most 32 bytes before that test which follows padding
+  (`int3`), a `ret` or a `jmp rax`. Against the 6,799 natives of the story scripts: 6,506 found exactly, none wrong
+  (14 handlers hold no hash, 279 have a longer prologue). A 96-byte window finds 13 more but 41 wrong ones.
+- **The script lock is per title thread.** `0x00004B40` keys the lock on a thread id it reads from the title's static
+  TLS (`gs:[58h]` → slot 0 → `+0x1454`), so a handler has to run on a thread the title made; the hook calls them at
+  the start of a frame, on the thread that waits for frames. Reading natives work there.
+- **Argument and result sizes confirmed live:** an entity handle is 16 bytes (2 slots; `PLAYER_PED_ID` is all zero
+  while the game loads, then constant) and so is a vector (`GET_ENTITY_COORDS`: floats x, y, z at bytes 0, 4, 8). The
+  `GET_ENTITY_COORDS(ped, alive)` argument count of 3 slots is handle + bool.
+- **Clock:** `GET_CLOCK_HOURS` / `_MINUTES` match the HUD clock (now `confirmed`); their getters are each one
+  `mov eax, [rip + X]; ret` on three adjacent ints (hours, minutes, seconds; Xbox build `0x0AB5CDD0`, `D4`, `D8`).
+- **`GET_ENTITY_HEADING`** returns a float that changes while the player turns, 0.51 to 2.62 seen: radians, it seems,
+  not degrees as in GTA V.
+
 **Status:** 9 names are `likely`:
 - `_CREATE_ANIM_SCENE`;
 - the four sequence natives;
@@ -379,8 +396,8 @@ coarse groups, not the original namespaces.
 The other 72 are `guess`: they say what a native does in the scripts, not that the game uses this name. The handler code
 was too uniform (argument unpacking, then one engine call) to tell more.
 
-**Shipped with SparkIV.** All 214 named natives (18 `confirmed`, 97 `likely`, 99 `guess`; these 81, the 19 from RDR2's
-scripts and the earlier ones from live tests and handler analysis) are in `data/names/gtavi/natives.json`, with
+**Shipped with SparkIV.** All 261 named natives (20 `confirmed`, 95 `likely`, 146 `guess` on 2026-11-30; these 81, the
+19 from RDR2's scripts, the earlier ones from live tests and handler analysis, and later ones) are in `data/names/gtavi/natives.json`, with
 `name`, `confidence` and `comment` (the source). `tools/re/gtavi_script/usage/ship_natives.py` writes it from a working
 `natives.json`; the build copies it to `Data\GTAVI.natives.json`. `ScriptDisassemblerVI.NativeNames` reads that file
 first, then a `natives.json` in `%LOCALAPPDATA%\SparkIV`, then one next to the game executable; a later file replaces

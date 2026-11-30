@@ -169,7 +169,7 @@
   "0x6C660BB25792A0F9": {
    "name": "GET_ENTITY_COORDS",
    "confidence": "confirmed",
-   "comment": "live 2026-11-26"
+   "comment": "live 2026-11-26; live 2026-11-30 (Xbox Series build, Lua script hook, called on the frame thread): the player's position, changing while walking; the result is 16 bytes, floats x, y, z at 0, 4, 8."
   },
   "0x6DEF2C9A2589560C": {
    "name": "GET_ENTITY_MODEL",
@@ -199,7 +199,7 @@
   "0x91D0AAF83DCF226A": {
    "name": "GET_ENTITY_HEADING",
    "confidence": "likely",
-   "comment": "turn and read"
+   "comment": "live 2026-11-30 (Xbox Series build, Lua script hook, called on the frame thread): a float that changes while the player turns, 0.51 to 2.62 seen: looks like radians, not degrees as in GTA V."
   },
   "0x95BE623A0D24F67E": {
    "name": "GET_ENTITY_SPEED_VECTOR",
@@ -839,7 +839,7 @@
   "0x6471F11FF69D8A77": {
    "name": "PLAYER_PED_ID",
    "confidence": "confirmed",
-   "comment": "live 2026-11-26"
+   "comment": "live 2026-11-26; live 2026-11-30 (Xbox Series build, Lua script hook, called on the frame thread): a 16-byte handle (2 slots), all zero while the game loads, then constant."
   },
   "0x6BB683FC651CCE47": {
    "name": "_GET_PLAYER_CHARACTER_NAME_HASH",
@@ -1268,8 +1268,8 @@
   },
   "0x3D4E6E6637D30DF7": {
    "name": "GET_CLOCK_HOURS",
-   "confidence": "likely",
-   "comment": "compare with the HUD clock"
+   "confidence": "confirmed",
+   "comment": "live 2026-11-30 (Xbox Series build, Lua script hook, called on the frame thread): matches the HUD clock. The getter reads the first of three adjacent ints (hours, minutes, seconds)."
   },
   "0x4358CD16B414BD51": {
    "name": "GET_PREV_WEATHER_TYPE_HASH_NAME",
@@ -1277,7 +1277,8 @@
   },
   "0x47DC2440B1E9DDCE": {
    "name": "GET_CLOCK_MINUTES",
-   "confidence": "likely"
+   "confidence": "confirmed",
+   "comment": "live 2026-11-30 (Xbox Series build, Lua script hook, called on the frame thread): matches the HUD clock. The int after GET_CLOCK_HOURS'."
   },
   "0x73B5B7451EC9235D": {
    "name": "GET_CLOCK_YEAR",
@@ -1303,7 +1304,8 @@
   },
   "0x9D4A0F7F49EFE541": {
    "name": "GET_CLOCK_SECONDS",
-   "confidence": "likely"
+   "confidence": "likely",
+   "comment": "live 2026-11-30 (Xbox Series build, Lua script hook, called on the frame thread): 0-59, the int after GET_CLOCK_MINUTES'; the HUD shows no seconds to compare with."
   },
   "0xA9D6BE1DFD52CF6D": {
    "name": "SET_CLOCK_DATE",
