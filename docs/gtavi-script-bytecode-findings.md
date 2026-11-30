@@ -105,7 +105,8 @@ VM model:
    - **Bottom-tested loops.** `goto B; A: body; B: S; if (c) goto A;` becomes `while (c) { body }`, or
      `while (true) { S; if (!c) break; body }`.
    - **Block moves.** A labeled block that exactly one jump reaches moves to that jump, when nothing falls into the
-     block and it ends in a jump. Blocks with `break`/`continue` stay where they are.
+     block and it ends in a jump. Blocks with a `break`/`continue` (also `if (c) break;`) that leaves the block stay
+     where they are; one that binds to a loop or switch inside the block moves with it.
    - **Jumps out of plain if blocks.** `if (c) { S; goto J; } T` followed only by closing braces and then `J:` becomes
      if/else. This does not apply when one of those braces closes a loop or a switch.
    - **Fall-through targets.**
@@ -140,6 +141,35 @@ VM model:
 
    Decode errors (0), stack underflows (18,862 ± 30, the copies count too) and gotos to missing labels (9, as before)
    are unchanged.
+
+7. More control-flow passes (2026-11-30):
+
+   - **Switch joins, pattern B generalized.** `switch { …; goto J; … break; } S; J:`: arms that only `break` (and a
+     missing `default`) share one arm with S; a jump to J anywhere in an arm (`if (!c) goto J;` too) becomes `break`
+     unless a loop of the arm would take it; S goes to every `break` that leaves into it (copied when it is at most two
+     statements and reached from up to four places). Refused for break forms not rewritten (`else break;`).
+     **Bug fix:** before, a nested `if (c) break;` of an arm left the switch without running S.
+   - **Skips to a block's end.** Where the end of the enclosing block falls (through plain if/else braces) to L:
+     `if (c) goto L; REST` → `if (!c) { REST }`, and `if (c) { A; goto L; } REST` → `if (c) { A } else { REST }`.
+   - **Loop jumps.** A jump to where the innermost loop is left → `break` (not through a switch); to the end of its
+     body → `continue`.
+   - **Dead jump blocks.** Unreachable blocks that hold only gotos (the compiler's leftovers after a return) are
+     dropped. Unreachable blocks with other statements stay, in case the flow analysis missed a way in.
+   - **Bottom-tested for loops.** `INIT; goto C; B: BODY [S: STEP;] C: if (cond) goto B;` → `for (INIT; cond; STEP)`.
+   - Labels nothing jumps to are removed in every round (they blocked several patterns), and the rounds run until
+     nothing changes (at most 12).
+   - **Bug fixes (meaning):** loops were built around a `break`/`continue` of the enclosing loop, which then bound to
+     the new loop. In 21 story scripts an outer `continue;` ended up in a new `while (true)` that never ends. The node
+     structuring (`HasJumpOut`) and the text passes (`LeavesRange`) now refuse that.
+
+   | | 2026-11-28 | 2026-11-30 |
+   |---|---|---|
+   | gotos | 166,856 | 118,048 (−29 %) |
+   | labels | 81,675 | 60,514 (−26 %) |
+
+   No new gotos to missing labels (still 9); stack underflows unchanged (18,622). Largest open shape: values merged
+   by jumps (`s0 = 1; goto J; … s0 = 0; J: if (!s0)`, about 34,000 gotos), compiled `&&` / `||` / `?:` that need
+   the structuring itself to handle values.
 
    **Known issue (older than these passes):** in 9 functions a switch case jumps to a loop's continue point
    (`case 0: case 9: goto L_04BC33;` in 00250 func_2194). The structuring phase removes that label but prints the
