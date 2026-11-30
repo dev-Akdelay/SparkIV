@@ -1084,6 +1084,8 @@ namespace RageLib.GtaVI.Scripting
       InlineOnce();
       FoldStructLiterals(lines);
       ForLoops(lines);
+      // constant tests first, before their branches become ?: (the dead branch goes either way)
+      if (!NoReadability) ForEachFunction(lines, f => { for (int round = 0; round < 8 && ConstantIfs(f); round++) { } });
       if (!NoGotoPasses)
       {
         // each pass can open the way for another (a copied return makes a switch tree whole)
@@ -1165,6 +1167,15 @@ namespace RageLib.GtaVI.Scripting
         if (!lines[i].Contains("memset(&")) continue;
         lines[i] = MemsetZero.Replace(lines[i], "$1$2 = {};");
       }
+      // constant tests, empty then-blocks, copies nobody reads
+      if (!NoReadability)
+        ForEachFunction(lines, f =>
+        {
+          for (int round = 0; round < 8 && ConstantIfs(f); round++) { }
+          for (int round = 0; round < 8 && EmptyThen(f); round++) { }
+          DropAfterJumps(f);
+          DeadCopies(f);
+        });
       // locals named after the native that sets them (ped77, coords80)
       if (!NoLocalNames) NameLocals(lines);
       return string.Join("\n", lines);
@@ -1442,6 +1453,7 @@ namespace RageLib.GtaVI.Scripting
     internal static bool NoChoicePasses = Environment.GetEnvironmentVariable("SPARKIV_NO_VALUE_PASSES") == "1";
     internal static bool NoBlockBreaks = Environment.GetEnvironmentVariable("SPARKIV_NO_BLOCK_BREAKS") == "1";
     internal static bool NoLocalNames = Environment.GetEnvironmentVariable("SPARKIV_NO_LOCAL_NAMES") == "1";
+    internal static bool NoReadability = Environment.GetEnvironmentVariable("SPARKIV_NO_READABILITY") == "1";
 
     /// <summary>The text passes on one function's text (tests).</summary>
     internal static string RunTextPasses(string text) => InlineTemps(text.Replace("\r\n", "\n"));
@@ -2423,25 +2435,216 @@ namespace RageLib.GtaVI.Scripting
     /// A two-slot value (a handle) passed as "local77, local78" is one argument then: ped77 (when the second slot is
     /// used nowhere else).
     /// </summary>
-    private static void NameLocals(List<string> lines)
+    private static void NameLocals(List<string> lines) => ForEachFunction(lines, NameLocalsIn);
+
+    /// <summary>Runs <paramref name="pass"/> on each function of the text ("// name @ offset" headers) on its own.</summary>
+    private static void ForEachFunction(List<string> lines, Action<List<string>> pass)
     {
-      // one function at a time (local numbers start again in each)
       var starts = new List<int>();
       for (int i = 0; i < lines.Count; i++)
         if (lines[i].StartsWith("// ", StringComparison.Ordinal) && lines[i].Contains(" @ ")) starts.Add(i);
-      if (starts.Count <= 1) { NameLocalsIn(lines); return; }
+      if (starts.Count <= 1) { pass(lines); return; }
       var result = new List<string>(lines.Count);
       if (starts[0] > 0) result.AddRange(lines.GetRange(0, starts[0]));
       for (int k = 0; k < starts.Count; k++)
       {
         int end = k + 1 < starts.Count ? starts[k + 1] : lines.Count;
         var part = lines.GetRange(starts[k], end - starts[k]);
-        NameLocalsIn(part);
+        pass(part);
         result.AddRange(part);
       }
       lines.Clear();
       lines.AddRange(result);
     }
+
+    /// <summary>
+    /// if (c) { } else { X }  ->  if (!c) { X }   and   if (c) { } else if (d) ...  ->  if (!c) { if (d) ... }.
+    /// Returns true if anything changed.
+    /// </summary>
+    private static bool EmptyThen(List<string> lines)
+    {
+      static int Ind(string l) => l.Length - l.TrimStart().Length;
+      bool changed = false;
+      for (int k = 0; k + 3 < lines.Count; k++)
+      {
+        string t = lines[k].TrimStart();
+        if (!t.StartsWith("if (", StringComparison.Ordinal) || !t.EndsWith(")", StringComparison.Ordinal)) continue;
+        int ind = Ind(lines[k]);
+        if (lines[k + 1].Trim() != "{" || lines[k + 2].Trim() != "}" || Ind(lines[k + 1]) != ind || Ind(lines[k + 2]) != ind) continue;
+        var sp = SplitIf(t);
+        if (sp == null || sp.Value.rest.Length > 0) continue;
+        string pad = new string(' ', ind);
+        string nc = Negate(sp.Value.cond);
+        if (lines[k + 3].Trim() == "else" && Ind(lines[k + 3]) == ind)
+        {
+          // if (c) { } else { X }  ->  if (!c) { X }
+          lines[k] = pad + "if (" + nc + ")";
+          lines.RemoveRange(k + 1, 3);
+          changed = true;
+          continue;
+        }
+        if (lines[k + 3].TrimStart().StartsWith("else if (", StringComparison.Ordinal) && Ind(lines[k + 3]) == ind)
+        {
+          // the rest of the chain: else if / else blocks at this indentation
+          int e = k + 3;
+          while (e < lines.Count && IsElse(lines[e]) && Ind(lines[e]) == ind)
+          {
+            int b = e + 1;
+            if (b >= lines.Count || lines[b].Trim() != "{" || Ind(lines[b]) != ind) { e = -1; break; }
+            int c = b + 1;
+            while (c < lines.Count && !(lines[c].Trim() == "}" && Ind(lines[c]) == ind)) c++;
+            if (c >= lines.Count) { e = -1; break; }
+            e = c + 1;
+          }
+          if (e < 0) continue;
+          var chain = lines.GetRange(k + 3, e - (k + 3));
+          chain[0] = chain[0].Substring(0, ind) + chain[0].TrimStart().Substring(5);   // "else if (d)" -> "if (d)"
+          var outL = new List<string> { pad + "if (" + nc + ")", pad + "{" };
+          outL.AddRange(chain.Select(x => x.Trim().Length == 0 ? "" : "    " + x));
+          outL.Add(pad + "}");
+          lines.RemoveRange(k, e - k);
+          lines.InsertRange(k, outL);
+          changed = true;
+        }
+      }
+      return changed;
+    }
+
+    /// <summary>
+    /// An if whose test compares two number literals (if (-1.0f < 0), the compiler's leftover of a constant check):
+    /// the branch that runs stays, the other goes. Only for if { } and if { } else { } with plain blocks.
+    /// </summary>
+    private static bool ConstantIfs(List<string> lines)
+    {
+      static int Ind(string l) => l.Length - l.TrimStart().Length;
+      bool changed = false;
+      for (int k = 0; k + 2 < lines.Count; k++)
+      {
+        var m = ConstCompare.Match(lines[k]);
+        if (!m.Success || lines[k].TrimStart().StartsWith("else", StringComparison.Ordinal)) continue;
+        int ind = m.Groups[1].Length;
+        if (!TryNumber(m.Groups[2].Value, out double a) || !TryNumber(m.Groups[4].Value, out double b)) continue;
+        bool v = m.Groups[3].Value switch { "<" => a < b, "<=" => a <= b, ">" => a > b, ">=" => a >= b, "==" => a == b, _ => a != b };
+        if (lines[k + 1].Trim() != "{" || Ind(lines[k + 1]) != ind) continue;
+        int c = k + 2;
+        while (c < lines.Count && !(lines[c].Trim() == "}" && Ind(lines[c]) == ind)) c++;
+        if (c >= lines.Count) continue;
+        var then = lines.GetRange(k + 2, c - k - 2);
+        int end = c + 1;
+        List<string>? els = null;
+        if (end < lines.Count && IsElse(lines[end]) && Ind(lines[end]) == ind)
+        {
+          if (lines[end].Trim() != "else" || end + 1 >= lines.Count || lines[end + 1].Trim() != "{") continue;
+          int ec = end + 2;
+          while (ec < lines.Count && !(lines[ec].Trim() == "}" && Ind(lines[ec]) == ind)) ec++;
+          if (ec >= lines.Count) continue;
+          els = lines.GetRange(end + 2, ec - end - 2);
+          end = ec + 1;
+        }
+        var keep = v ? then : els ?? new List<string>();
+        // labels inside a dropped branch could be jumped to: leave those alone
+        var dropped = v ? els : then;
+        if (dropped != null && dropped.Any(x => LabelLine.IsMatch(x))) continue;
+        var outL = keep.Select(x => x.Trim().Length == 0 ? "" : x.Substring(Math.Min(4, Ind(x)))).ToList();
+        lines.RemoveRange(k, end - k);
+        lines.InsertRange(k, outL);
+        changed = true;
+        k--;
+      }
+      return changed;
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex ConstCompare =
+      // decimal literals only: a hex constant may be a signed value printed unsigned (0xFFFFFFFF = -1)
+      new System.Text.RegularExpressions.Regex(@"^(\s*)if \((-?\d+(?:\.\d+)?f?) (<|<=|>|>=|==|!=) (-?\d+(?:\.\d+)?f?)\)$");
+
+    private static bool TryNumber(string s, out double v)
+    {
+      bool neg = s.StartsWith("-", StringComparison.Ordinal);
+      string t = neg ? s.Substring(1) : s;
+      bool ok;
+      if (t.StartsWith("0x", StringComparison.Ordinal)) { ok = long.TryParse(t.Substring(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out long l); v = l; }
+      else ok = double.TryParse(t.TrimEnd('f'), NumberStyles.Float, CultureInfo.InvariantCulture, out v);
+      if (neg) v = -v;
+      return ok;
+    }
+
+    /// <summary>
+    /// A local written once from a plain value (no call, no increment, no assignment inside) and never read again goes:
+    /// local27 = arg0->q_8;  (the compiler's copy of a value an inlined property used).
+    /// </summary>
+    private static void DeadCopies(List<string> lines)
+    {
+      string all = string.Join("\n", lines);
+      var covered = CoveredSlots(all);
+      for (int i = lines.Count - 1; i >= 0; i--)
+      {
+        var m = DeadCopy.Match(lines[i]);
+        if (!m.Success) continue;
+        string v = m.Groups[1].Value, e = m.Groups[2].Value;
+        if (e.Contains('(') || e.Contains("++") || e.Contains("--") || e.Contains(" = ") || e.Contains('?')) continue;
+        if (covered.Contains(int.Parse(v.Substring(5), CultureInfo.InvariantCulture))) continue;
+        if (System.Text.RegularExpressions.Regex.Matches(all, @"\b" + v + @"\b").Count != 1) continue;
+        lines.RemoveAt(i);
+      }
+    }
+
+    /// <summary>
+    /// Locals that may be read or written as part of a larger value: inside "localA[n]" (A &lt; N &lt; A + n), or up to
+    /// seven slots after a local used as a struct (localA.m_8) or whose address is taken (&amp;localA).
+    /// </summary>
+    private static HashSet<int> CoveredSlots(string all)
+    {
+      var set = new HashSet<int>();
+      foreach (System.Text.RegularExpressions.Match m in SlotRange.Matches(all))
+      {
+        int a = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), n = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+        for (int k = a + 1; k < a + n; k++) set.Add(k);
+      }
+      foreach (System.Text.RegularExpressions.Match m in SlotWhole.Matches(all))
+      {
+        int a = int.Parse(m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value, CultureInfo.InvariantCulture);
+        for (int k = a + 1; k <= a + 7; k++) set.Add(k);
+      }
+      return set;
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex SlotRange =
+      new System.Text.RegularExpressions.Regex(@"\blocal(\d+)\[(\d+)\]");
+    private static readonly System.Text.RegularExpressions.Regex SlotWhole =
+      new System.Text.RegularExpressions.Regex(@"(?:&local(\d+)\b|\blocal(\d+)\.)");
+
+    /// <summary>
+    /// Statements right after a return / goto / break / continue in the same block never run (the compiler's
+    /// leftovers, or a branch folded away): they go, up to the block's end. Stops at labels, case labels and comments
+    /// (a "// unreachable" block stays as it is), and at anything nested (only plain statements go).
+    /// </summary>
+    private static void DropAfterJumps(List<string> lines)
+    {
+      static int Ind(string l) => l.Length - l.TrimStart().Length;
+      for (int k = 0; k < lines.Count; k++)
+      {
+        string t = lines[k].Trim();
+        if (!IsTerminator(t) || t.StartsWith("if (", StringComparison.Ordinal)) continue;
+        int ind = Ind(lines[k]);
+        int q = k + 1;
+        while (q < lines.Count)
+        {
+          string u = lines[q].Trim();
+          if (u.Length == 0) { q++; continue; }
+          if (Ind(lines[q]) != ind || LabelLine.IsMatch(lines[q]) || u == "}" || u == "{" || u.StartsWith("//", StringComparison.Ordinal) ||
+              u.StartsWith("case ", StringComparison.Ordinal) || u.StartsWith("default:", StringComparison.Ordinal) ||
+              !u.EndsWith(";", StringComparison.Ordinal) || u.StartsWith("} while", StringComparison.Ordinal)) break;
+          q++;
+        }
+        // only when the block ends right there (nothing nested or labeled was skipped)
+        if (q == k + 1 || q >= lines.Count || lines[q].Trim() != "}" || Ind(lines[q]) >= ind) continue;
+        lines.RemoveRange(k + 1, q - k - 1);
+      }
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex DeadCopy =
+      new System.Text.RegularExpressions.Regex(@"^\s*(local\d+) = (.+);$");
 
     private static void NameLocalsIn(List<string> lines)
     {
@@ -2465,10 +2668,11 @@ namespace RageLib.GtaVI.Scripting
       }
       if (fromCall.Count == 0) return;
       string all = string.Join("\n", lines);
+      var covered = CoveredSlots(all);
       var rename = new Dictionary<string, string>(StringComparer.Ordinal);
       foreach (var kv in fromCall)
       {
-        if (defCount[kv.Key] != 1) continue;
+        if (defCount[kv.Key] != 1 || covered.Contains(int.Parse(kv.Key.Substring(5), CultureInfo.InvariantCulture))) continue;
         int num = int.Parse(kv.Key.Substring(5), CultureInfo.InvariantCulture);
         rename[kv.Key] = kv.Value.name + num.ToString(CultureInfo.InvariantCulture);
         // the second slot of a two-slot value: "localA, localB" -> "name" when localB is used nowhere else

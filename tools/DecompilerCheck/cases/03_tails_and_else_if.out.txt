@@ -3,18 +3,18 @@ void tailIntoBranches(arg0)
 {
     if (arg0->a)
     {
-        if (arg0->b)
+        if (!arg0->b)
         {
-        }
-        else if (arg0->c)
-        {
-            baz();
-            return;
-        }
-        else
-        {
-            tail1();
-            tail2();
+            if (arg0->c)
+            {
+                baz();
+                return;
+            }
+            else
+            {
+                tail1();
+                tail2();
+            }
         }
     }
     else

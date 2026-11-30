@@ -1,0 +1,59 @@
+// constantTests @ 000000
+void constantTests(arg0)
+{
+    if (-1.0f < 0)
+    {
+        s0 = arg0;
+    }
+    else
+    {
+        arg0->d_3C = -1.0f;
+        s0 = arg0;
+    }
+    if (0 < 0)
+    {
+        arg0->d_40 = 0;
+    }
+    if (0xFFFFFFFF < 0)
+    {
+        signedCheckStays();
+    }
+    use(s0);
+    return;
+}
+
+// emptyThen @ 000100
+void emptyThen(arg0)
+{
+    if (arg0->a)
+    {
+    }
+    else
+    {
+        x();
+    }
+    if (arg0->b)
+    {
+    }
+    else if (arg0->c)
+    {
+        y();
+    }
+    else
+    {
+        z();
+    }
+    return;
+}
+
+// deadCopies @ 000200
+void deadCopies(arg0)
+{
+    local1 = arg0->q_8;
+    local2 = arg0->q_10;
+    local3 = func_9(arg0);
+    local5[2] = arg0->m_20;
+    local6 = arg0->d_4;
+    use(local2, local5[2]);
+    return;
+}

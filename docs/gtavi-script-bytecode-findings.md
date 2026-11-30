@@ -243,6 +243,16 @@ VM model:
     (8.5 % of the local references) carry a name now (`SPARKIV_NO_LOCAL_NAMES=1` turns it off). Field names have no
     source: the scripts only hold offsets.
 
+12. Cleanups (2026-11-30, evening), `SPARKIV_NO_READABILITY=1` turns them off:
+    - **Constant tests** comparing two decimal literals (`if (-1.0f < 0)`, `if (1750 > 0)`, the compiler's leftovers of
+      constant checks) keep only the branch that runs, before the branches could become `?:` (hex constants stay: they
+      may be signed values printed unsigned). 71 functions lose a dead branch with a call in it.
+    - **Empty then-blocks**: `if (c) { } else { X }` → `if (!c) { X }`, also with an `else if` chain after it.
+    - **Statements after a jump** in the same block go (5,631 → 415 such lines; labels, case labels, comments and
+      nested blocks end the search).
+    - **Copies nobody reads**: `local27 = arg0->q_8;` goes when the value has no call or assignment in it and the
+      local is not part of a larger value (`local26[2]`, `local26.m_8`, `&local26`).
+
     **A full control-flow-graph structurer** (regions from dominators, as in "No More Gotos") would replace the text
     passes and handle the rest systematically; not done yet. `tools/DecompilerCheck` (cases + whole-script checks) is
     the safety net for it.
