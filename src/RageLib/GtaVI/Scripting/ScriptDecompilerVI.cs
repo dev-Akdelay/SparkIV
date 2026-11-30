@@ -930,9 +930,12 @@ namespace RageLib.GtaVI.Scripting
       if (!NoGotoPasses)
       {
         // each pass can open the way for another (a copied return makes a switch tree whole)
-        for (int outer = 0; outer < 4; outer++)
+        // (until nothing changes; the cap only guards against a pass undoing another)
+        for (int outer = 0; outer < 12; outer++)
         {
-          bool any = false;
+          // a label nothing jumps to any more stands between a switch and its join (pattern B) or a block and its
+          // follower: drop those first
+          bool any = RemoveUnusedLabels(lines);
           // most functions have no jumps left: only the nested-if merge applies to them
           bool hasGoto = false;
           foreach (var l in lines) if (l.Contains("goto L_")) { hasGoto = true; break; }
@@ -944,20 +947,13 @@ namespace RageLib.GtaVI.Scripting
           }
           for (int round = 0; round < 8 && IfGotos(lines); round++) any = true;
           if (hasGoto)
+            for (int round = 0; round < 8 && SkipToBlockEnd(lines); round++) any = true;
+          if (hasGoto)
             for (int round = 0; round < 8 && MoveSingleTargets(lines); round++) any = true;
           if (!any) break;
         }
         // labels nothing jumps to any more
-        var used = new HashSet<string>();
-        foreach (var l in lines)
-          if (l.Contains("goto L_"))
-            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(l, @"goto (L_[0-9A-F]+);")) used.Add(m.Groups[1].Value);
-        for (int k = lines.Count - 1; k >= 0; k--)
-        {
-          if (lines[k].Length == 0 || lines[k][lines[k].Length - 1] != ':') continue;
-          var lm = LabelLine.Match(lines[k]);
-          if (lm.Success && !used.Contains(lm.Groups[1].Value)) lines.RemoveAt(k);
-        }
+        RemoveUnusedLabels(lines);
       }
       for (int i = 0; i < lines.Count; i++)
       {
@@ -1926,6 +1922,139 @@ namespace RageLib.GtaVI.Scripting
       return o;
     }
 
+    private static readonly System.Text.RegularExpressions.Regex InlineIfGoto =
+      new System.Text.RegularExpressions.Regex(@"^(\s*)if \((.*)\) goto (L_[0-9A-F]+);$");
+
+    /// <summary>
+    /// Jumps to where the enclosing block falls out to anyway (its end, through closing braces of plain if / else
+    /// blocks, reaches the label):
+    ///   if (c) goto L; REST }          ->  if (!c) { REST } }
+    ///   if (c) { A; goto L; } REST }   ->  if (c) { A } else { REST } }
+    /// REST runs to the end of the block and holds no label. Returns true if anything changed.
+    /// </summary>
+    private static bool SkipToBlockEnd(List<string> lines)
+    {
+      static int Ind(string l) => l.Length - l.TrimStart().Length;
+      // the line closing the block that contains line i (first line after it with less indentation than ind)
+      int BlockEnd(int from, int ind)
+      {
+        int j = from;
+        while (j < lines.Count && (lines[j].Trim().Length == 0 || Ind(lines[j]) >= ind)) j++;
+        return j < lines.Count && lines[j].Trim() == "}" && Ind(lines[j]) == ind - 4 ? j : -1;
+      }
+      bool changed = false;
+      for (int i = 0; i < lines.Count; i++)
+      {
+        string t = lines[i];
+        if (!t.Contains("goto L_")) continue;
+        var m = InlineIfGoto.Match(t);
+        if (m.Success)
+        {
+          int g = m.Groups[1].Length;
+          int j = BlockEnd(i + 1, g);
+          if (j < 0 || j == i + 1 || FallsTo(lines, j) != m.Groups[3].Value) continue;
+          string pad = m.Groups[1].Value;
+          var outL = new List<string> { pad + "if (" + Negate(m.Groups[2].Value) + ")", pad + "{" };
+          for (int k = i + 1; k < j; k++) outL.Add(lines[k].Length == 0 ? "" : "    " + lines[k]);
+          outL.Add(pad + "}");
+          lines.RemoveRange(i, j - i);
+          lines.InsertRange(i, outL);
+          changed = true;
+          continue;
+        }
+        // goto L as the last statement of an if's then-block (no else after it)
+        string tt = t.Trim();
+        if (!tt.StartsWith("goto L_", StringComparison.Ordinal) || !tt.EndsWith(";", StringComparison.Ordinal)) continue;
+        string label = tt.Substring(5, tt.Length - 6);
+        int gi = Ind(t);
+        int tc = i + 1;
+        while (tc < lines.Count && lines[tc].Trim().Length == 0) tc++;
+        if (tc >= lines.Count || lines[tc].Trim() != "}" || Ind(lines[tc]) != gi - 4) continue;
+        int ifInd = gi - 4;
+        // the then-block's head: the "{" at ifInd above, and the if line above it
+        int open = i - 1;
+        while (open >= 0 && (lines[open].Trim().Length == 0 || Ind(lines[open]) > ifInd)) open--;
+        if (open <= 0 || lines[open].Trim() != "{" || Ind(lines[open]) != ifInd || !lines[open - 1].TrimStart().StartsWith("if (", StringComparison.Ordinal) || Ind(lines[open - 1]) != ifInd) continue;
+        int nx = tc + 1;
+        while (nx < lines.Count && lines[nx].Trim().Length == 0) nx++;
+        if (nx < lines.Count && (lines[nx].Trim() == "else" || lines[nx].TrimStart().StartsWith("else if (", StringComparison.Ordinal))) continue;
+        int end = BlockEnd(tc + 1, ifInd);
+        if (end < 0 || FallsTo(lines, end) != label) continue;
+        string ipad = new string(' ', ifInd);
+        var rest = new List<string>();
+        for (int k = tc + 1; k < end; k++) rest.Add(lines[k].Length == 0 ? "" : "    " + lines[k]);
+        var repl = new List<string> { lines[tc] };
+        if (rest.Any(x => x.Trim().Length > 0))
+        {
+          repl.Add(ipad + "else");
+          repl.Add(ipad + "{");
+          repl.AddRange(rest);
+          repl.Add(ipad + "}");
+        }
+        // drop the goto, close the then-block, and put REST into the else
+        lines.RemoveRange(tc, end - tc);
+        lines.InsertRange(tc, repl);
+        lines.RemoveAt(i);
+        changed = true;
+      }
+      return changed;
+    }
+
+    /// <summary>Removes the label lines no goto refers to; returns true if any was removed.</summary>
+    private static bool RemoveUnusedLabels(List<string> lines)
+    {
+      var used = new HashSet<string>();
+      foreach (var l in lines)
+        if (l.Contains("goto L_"))
+          foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(l, @"goto (L_[0-9A-F]+);")) used.Add(m.Groups[1].Value);
+      bool removed = false;
+      for (int k = lines.Count - 1; k >= 0; k--)
+      {
+        if (lines[k].Length == 0 || lines[k][lines[k].Length - 1] != ':') continue;
+        var lm = LabelLine.Match(lines[k]);
+        if (lm.Success && !used.Contains(lm.Groups[1].Value)) { lines.RemoveAt(k); removed = true; }
+      }
+      return removed;
+    }
+
+    private static bool IsLoopOrSwitchHead(string t) =>
+      t.StartsWith("while (", StringComparison.Ordinal) || t.StartsWith("for (", StringComparison.Ordinal) ||
+      t.StartsWith("foreach (", StringComparison.Ordinal) || t == "do" || t.StartsWith("do ", StringComparison.Ordinal) ||
+      t.StartsWith("switch (", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether line <paramref name="k"/> of an arm body (indented relative to the arm) lies inside a loop or switch of
+    /// that body, so that a break there binds to it: an enclosing head is the nearest line above with less indentation
+    /// (braces are on lines of their own, at the head's indentation). A loop head with the statement on its own line
+    /// ("while (c) break;") counts too.
+    /// </summary>
+    private static bool InsideLoopOrSwitch(List<string> body, int k)
+    {
+      static int Ind(string l) => l.Length - l.TrimStart().Length;
+      if (IsLoopOrSwitchHead(body[k].TrimStart())) return true;
+      int cur = Ind(body[k]);
+      for (int j = k - 1; j >= 0 && cur > 0; j--)
+      {
+        string t = body[j].Trim();
+        if (t.Length == 0) continue;
+        int ij = Ind(body[j]);
+        if (ij >= cur) continue;
+        if (t == "{") { cur = ij + 1; continue; }   // the head is the next line up, at the brace's indentation
+        if (IsLoopOrSwitchHead(t)) return true;
+        cur = ij;
+      }
+      return false;
+    }
+
+    /// <summary>Whether line <paramref name="k"/> of an arm body is a break that leaves the switch ("break;" or
+    /// "if (c) break;" outside the arm's own loops and switches).</summary>
+    private static bool IsSwitchBreak(List<string> body, int k)
+    {
+      string t = body[k].Trim();
+      if (t != "break;" && !(t.StartsWith("if (", StringComparison.Ordinal) && t.EndsWith(") break;", StringComparison.Ordinal))) return false;
+      return !InsideLoopOrSwitch(body, k);
+    }
+
     /// <summary>
     /// switch (x) { case a: goto L1; ... default: goto J; }  L1: ...; goto J;  L2: ...;  J: ...
     ///   ->  switch (x) { case a: ...; break; ... default: break; }  J: ...
@@ -1950,8 +2079,13 @@ namespace RageLib.GtaVI.Scripting
           if (after != null)
           {
             bool any2 = false;
+            string gotoAfter = "goto " + after + ";";
+            // anywhere in an arm ("if (!c) goto J;" too), unless a loop or switch of the arm would take the break
             foreach (var a in arms)
-              if (a.Body.Count > 0 && a.Body[^1] == "goto " + after + ";") { a.Body[^1] = "break;"; any2 = true; }
+              for (int k = 0; k < a.Body.Count; k++)
+                if (a.Body[k].Contains(gotoAfter) && !InsideLoopOrSwitch(a.Body, k) &&
+                    (a.Body[k].Trim() == gotoAfter || a.Body[k].TrimEnd().EndsWith(") " + gotoAfter, StringComparison.Ordinal)))
+                { a.Body[k] = a.Body[k].Replace(gotoAfter, "break;"); any2 = true; }
             if (any2)
             {
               var printed = PrintSwitch(head, ind, arms);
@@ -2048,39 +2182,98 @@ namespace RageLib.GtaVI.Scripting
           }
         }
         if (done) continue;
-        // pattern B: arms end in goto J or break; then statements S without labels; then J:
+        // pattern B: the switch, then statements S without labels, then J:, and the arms leave by goto J (past S) or
+        // by break (into S). Every jump to J becomes break, and S moves to every break that leaves the switch.
         {
           int s = close + 1;
           int e = s;
           while (e < lines.Count && !LabelLine.IsMatch(lines[e]) && !(lines[e].Trim() == "}" && Ind(lines[e]) < ind)) e++;
           if (e >= lines.Count || !LabelLine.IsMatch(lines[e]) || Ind(lines[e]) != ind - 2) continue;
           string join = LabelLine.Match(lines[e]).Groups[1].Value;
-          if (!OnlyFromArms(join)) continue;
+          string gotoJ = "goto " + join + ";";
+          if (RefsOutside(join) != 0 || !arms.Any(a => a.Body.Any(x => x.Contains(gotoJ)))) continue;
           var inter = lines.GetRange(s, e - s).Where(x => x.Trim().Length > 0).ToList();
-          if (inter.Any(x => Ind(x) < ind || x.Contains("goto ") || x.Trim() == "break;" || x.Trim().StartsWith("case ", StringComparison.Ordinal))) continue;
-          bool ok = true; int breakArms = 0;
+          // a break in S belongs to a loop around the switch and would bind to the switch once moved
+          if (inter.Any(x => Ind(x) < ind || x.Contains(gotoJ) || x.Trim() == "break;" || x.TrimEnd().EndsWith(" break;", StringComparison.Ordinal) ||
+                             x.Trim().StartsWith("case ", StringComparison.Ordinal) || x.Trim().StartsWith("default:", StringComparison.Ordinal))) continue;
+          var interRel = inter.Select(x => new string(' ', Ind(x) - ind) + x.TrimStart()).ToList();
+          bool ok = true;
           foreach (var a in arms)
           {
             string last = a.Body.Count > 0 ? a.Body[^1] : "";
-            if (last == "goto " + join + ";") continue;
-            if (last == "break;") { breakArms++; continue; }
-            if (IsTerminator(last)) continue;
-            ok = false; break;
+            // every arm must leave (no fall-through into the next one), so the arms can be reordered and merged
+            if (!(IsTerminator(last.Trim()) && !last.StartsWith(" ", StringComparison.Ordinal))) { ok = false; break; }
+            // every jump to J must leave the switch once it is a break: not inside a loop or switch of the arm
+            for (int k = 0; k < a.Body.Count && ok; k++)
+            {
+              if (a.Body[k].Contains(gotoJ) && InsideLoopOrSwitch(a.Body, k)) ok = false;
+              // a break that leaves into S in a form not rewritten here ("else break;") would skip S
+              string t = a.Body[k].Trim();
+              if (t.EndsWith("break;", StringComparison.Ordinal) && !IsSwitchBreak(a.Body, k) && !InsideLoopOrSwitch(a.Body, k)) ok = false;
+            }
           }
-          if (!ok || (inter.Count > 0 && breakArms > 1) || inter.Count > 12) continue;
-          if (arms.Any(a => a.Body.Take(a.Body.Count - 1).Any(x => x.Contains("goto " + join + ";")))) continue;
-          var interRel = inter.Select(x => new string(' ', Ind(x) - ind) + x.TrimStart()).ToList();
+          if (!ok) continue;
+          // arms that only break share one arm with S (case 0: case 2: default:); without a default arm, a value
+          // no case names falls out of the switch into S as well, so the shared arm gets the default label
+          var plainBreak = arms.Where(a => a.Body.Count == 1 && a.Body[0] == "break;").ToList();
+          bool hasDefault = arms.Any(a => a.Labels.Contains("default:"));
+          int sites = (plainBreak.Count > 0 || (!hasDefault && interRel.Count > 0)) ? 1 : 0;
+          foreach (var a in arms)
+            if (!plainBreak.Contains(a))
+              for (int k = 0; k < a.Body.Count; k++)
+                if (IsSwitchBreak(a.Body, k)) sites++;
+          // S is copied to every place that leaves into it: once, or a few times when it is short
+          if (interRel.Count > 0 && !(sites <= 1 && interRel.Count <= 40) && !(sites <= 4 && interRel.Count <= 2)) continue;
+          var newArms = new List<SwitchArm>();
+          SwitchArm? shared = null;
           foreach (var a in arms)
           {
-            if (a.Body.Count > 0 && a.Body[^1] == "goto " + join + ";") a.Body[^1] = "break;";
-            else if (a.Body.Count > 0 && a.Body[^1] == "break;" && interRel.Count > 0) { a.Body.RemoveAt(a.Body.Count - 1); a.Body.AddRange(interRel); a.Body.Add("break;"); }
+            if (plainBreak.Contains(a))
+            {
+              if (shared == null) { shared = new SwitchArm(); newArms.Add(shared); }
+              shared.Labels.AddRange(a.Labels);
+              continue;
+            }
+            var body = new List<string>();
+            for (int k = 0; k < a.Body.Count; k++)
+            {
+              string b = a.Body[k];
+              int bi = b.Length - b.TrimStart().Length;
+              string pad = new string(' ', bi);
+              if (IsSwitchBreak(a.Body, k) && interRel.Count > 0)
+              {
+                string t = b.Trim();
+                if (t == "break;")
+                {
+                  body.AddRange(interRel.Select(x => pad + x));
+                  body.Add(b);
+                }
+                else
+                {
+                  // "if (c) break;"  ->  if (c) { S; break; }
+                  body.Add(pad + t.Substring(0, t.Length - " break;".Length));
+                  body.Add(pad + "{");
+                  body.AddRange(interRel.Select(x => pad + "    " + x));
+                  body.Add(pad + "    break;");
+                  body.Add(pad + "}");
+                }
+                continue;
+              }
+              body.Add(b.Contains(gotoJ) ? b.Replace(gotoJ, "break;") : b);
+            }
+            a.Body = body;
+            newArms.Add(a);
           }
-          // a switch without a default arm falls past it into S: S then needs a default arm
-          if (interRel.Count > 0 && !arms.Any(a => a.Labels.Contains("default:")))
+          if (shared != null || (!hasDefault && interRel.Count > 0))
           {
-            var d = new SwitchArm(); d.Labels.Add("default:"); d.Body.AddRange(interRel); d.Body.Add("break;"); arms.Add(d);
+            if (shared == null) { shared = new SwitchArm(); newArms.Add(shared); }
+            if (!hasDefault && interRel.Count > 0) shared.Labels.Add("default:");
+            shared.Body.AddRange(interRel);
+            shared.Body.Add("break;");
+            // the shared arm last, so that "default:" closes the list of its labels
+            newArms.Remove(shared); newArms.Add(shared);
           }
-          var outLines = PrintSwitch(head, ind, arms);
+          var outLines = PrintSwitch(head, ind, newArms);
           lines.RemoveRange(i, e + 1 - i);   // switch, S and the join label
           lines.InsertRange(i, outLines);
           changed = true;
