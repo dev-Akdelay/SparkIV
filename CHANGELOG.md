@@ -29,7 +29,7 @@ Versions follow [Semantic Versioning](docs/versioning.md); 1.0 will be the first
 
 ### GTA VI: file names
 
-- SparkIV ships the names of about 1,000,000 files, so almost every file has its real name. They come from the GTA6-StringsDatabase by the OpenVI-CE team (used with written permission from i64_re) and from names SparkIV contributors resolved. Archives open quickly on the first start: SparkIV no longer searches all game files for names first.
+- SparkIV ships the names of about 1,000,000 files, so almost every file has its real name. Many of them were found by reditec and PB07; the list is partly based on the GTA6-StringsDatabase by the OpenVI-CE team (used with written permission from i64_re). Archives open quickly on the first start: SparkIV no longer searches all game files for names first.
 - Every file's details say how sure its name is: confirmed (the name is also a string in the game data), verified (the path hash matches) or likely (the hash matches, but only a list with many brute-forced names has it). Names that aren't confirmed can be marked: likely in yellow, guessed in yellow italics, with a legend and a tooltip (Settings → Names). The marks are off by default, also where an earlier version had saved them as on. Names no longer carry a "?".
 - A file's extension comes from the type the archive stores for it, not from a name list's guess: metadata files show as `.zmt` instead of `.bin` or `.psin`, `navmeshes_swaps` no longer as an archive, `alligator.awc` no longer as `alligator.awc.bin`, and files of unknown type have no made-up `.bin`. The sound archives in `audio.rpf\sfx` show with the game's own capitals (`Core.RadioStation.flash_fm.rpf`).
 

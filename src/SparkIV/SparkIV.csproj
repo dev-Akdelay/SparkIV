@@ -55,10 +55,10 @@
     <!-- Names for the hashes RDR2 stores instead of names: reditec/RAGE-StringsDatabase compiled with its
          build-sparkiv-database tool, Brotli-compressed; unpacked into the local app data on first use (Rdr2Support). -->
     <Content Include="Data\RDR2.sivs.br" CopyToOutputDirectory="PreserveNewest" />
-    <!-- GTA VI RPF9 member names ("hash<TAB>path", Brotli): names from the GTA6-StringsDatabase by the OpenVI-CE team
-         (used with written permission from i64_re; notice and licence in licenses\GTA6-StringsDatabase-*.txt) and
-         other name lists, resolved against the archives, plus names found by SparkIV contributors; loaded by
-         GtaVIFileSystem. -->
+    <!-- GTA VI RPF9 member names ("hash<TAB>path", Brotli): names found by SparkIV contributors (reditec, PB07) and
+         other name lists, partly based on the GTA6-StringsDatabase by the OpenVI-CE team (used with written
+         permission from i64_re; notice and licence in licenses\GTA6-StringsDatabase-*.txt), resolved against the
+         archives; loaded by GtaVIFileSystem. -->
     <Content Include="Data\GTAVI.names.tsv.br" CopyToOutputDirectory="PreserveNewest" />
     <!-- GTA VI script names for the decompiler (methods, types, hashed literals), generated from data/names/gtavi/strings.tsv. -->
     <Content Include="Data\GTAVI.script_names.txt" CopyToOutputDirectory="PreserveNewest" />

@@ -230,8 +230,8 @@ namespace RageLib.FileSystem
         string gameDir = Path.GetDirectoryName(exe);
         // A ground-truth name list (file_list.tsv), if the user placed one; its
         // length is folded into the cache key so updating it rebuilds the cache.
-        // the name list shipped with SparkIV: GTA6-StringsDatabase (OpenVI-CE team, used with permission
-        // from i64_re) plus names resolved by SparkIV contributors. It names almost every member, so with it
+        // the name list shipped with SparkIV: names resolved by SparkIV contributors, partly based on the
+        // GTA6-StringsDatabase (OpenVI-CE team, used with permission from i64_re). It names almost every member, so with it
         // SparkIV neither searches the game's files for names (minutes) nor reads a user's file_list.tsv
         // (already part of it) unless SPARKIV_NAMELIST asks for one.
         string shippedList = Path.Combine(AppContext.BaseDirectory, "Data", "GTAVI.names.tsv.br");
