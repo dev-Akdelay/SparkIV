@@ -374,20 +374,25 @@ namespace SparkIV.WinUI
     }
 
     /// <summary>
-    /// Opens an .rpf or .img file (also when SparkIV is started with one). Its key comes from its game:
-    /// the one it lies in, else the one asked for (<paramref name="install"/> when that was asked already).
+    /// Opens an .rpf, .img or .ttpf file (also when SparkIV is started with one). An encrypted archive's key
+    /// comes from its game: the one it lies in, else the one asked for (<paramref name="install"/> when that was
+    /// asked already). A texture pool (.ttpf) needs no key, so it also opens without a game.
     /// </summary>
     internal async Task OpenArchiveAsync(string path, GameInstall? install = null)
     {
-      install ??= Games.ForFile(path) ?? await GameChooserWindow.AskAsync(path, optional: false);
-      if (install == null)
+      install ??= Games.ForFile(path);
+      if (install == null && Games.NeedsGame(path))
       {
-        return;
+        install = await GameChooserWindow.AskAsync(path, optional: false);
+        if (install == null)
+        {
+          return;
+        }
       }
 
       await RunBusyAsync(async () =>
       {
-        if (!await LoadKeyAsync(install))
+        if (install != null && !await LoadKeyAsync(install))
         {
           return;
         }
@@ -395,7 +400,7 @@ namespace SparkIV.WinUI
         ResetVolumes();
         Volume volume = await Task.Run(() => _volumes.OpenArchive(path));
         Games.SetCurrent(install);
-        ShowVolume(volume, install.Game.Name + "  ·  " + path);
+        ShowVolume(volume, (install == null ? "" : install.Game.Name + "  ·  ") + path);
       });
     }
 
