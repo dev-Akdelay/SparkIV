@@ -38,6 +38,10 @@
                           ToolTipService.ToolTip="Convert the selected track to a WAV file">
                 <AppBarButton.Icon><FontIcon Glyph="&#xE74E;" /></AppBarButton.Icon>
             </AppBarButton>
+            <AppBarButton x:Name="ExportAllTracksButton" Label="Export all as WAV" Click="ExportAllTracks_Click" Visibility="Collapsed"
+                          ToolTipService.ToolTip="Convert every track of this bank to a WAV file, into a folder named after the bank">
+                <AppBarButton.Icon><FontIcon Glyph="&#xE8B7;" /></AppBarButton.Icon>
+            </AppBarButton>
             <AppBarButton x:Name="ExportAllButton" Label="Export all channels" Click="ExportAll_Click"
                           ToolTipService.ToolTip="Convert the whole bank to one multichannel WAV file">
                 <AppBarButton.Icon><FontIcon Glyph="&#xE8B1;" /></AppBarButton.Icon>

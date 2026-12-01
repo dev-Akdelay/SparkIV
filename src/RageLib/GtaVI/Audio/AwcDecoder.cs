@@ -43,6 +43,7 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using Concentus;
 using Concentus.Structs;
+using RageLib.Audio.Playback;
 
 namespace RageLib.GtaVI.Audio
 {
@@ -102,10 +103,163 @@ namespace RageLib.GtaVI.Audio
         AwcCodec.Float => DecodeFloat(spans, data, channels, stream.SampleRate, maxSeconds),
         AwcCodec.Mp3 => DecodeMp3(stream, spans, data, channels, maxSeconds),
         AwcCodec.Xma2 => DecodeXma2(stream, spans, data, channels, maxSeconds),
+        AwcCodec.Opus when stream.IsStreamed => TrimStreamedOpus(DecodeOpus(spans, data, channels, maxSeconds), stream.Samples),
         AwcCodec.Opus => TrimOpus(DecodeOpus(spans, data, channels, maxSeconds)),
         AwcCodec.Vorbis when stream.VorbisHeaders != null => DecodeVorbis(stream, spans, data, channels, maxSeconds),
         _ => throw new NotSupportedException($"Codec {stream.CodecName} cannot be decoded; export the raw data instead."),
       };
+    }
+
+    // Streamed music channels start with 1920 samples (two 20 ms Opus frames) that are not part of the track: the
+    // encoder's run-in, made from the track's end so that a loop joins without a seam. Checked on the loading-screen
+    // music (audio.rpf\sfx\core.streams.rpf): the decoded packets always hold the header's sample count + 1920, and
+    // the 20 ms before sample 1920 equal the track's last 20 ms. Keeping them doubled 37.5 ms at every loop and made
+    // every track that much too long. The header's sample count is the exact length (66.000 s, 130.000 s ...).
+    // Independent streams (sound effects) do not have this run-in: their sound starts within the first ~10 ms.
+    private const int StreamedOpusRunIn = 1920;
+
+    private static AwcDecodedAudio TrimStreamedOpus(AwcDecodedAudio audio, long samples)
+    {
+      int ch = audio.Channels;
+      long frames = audio.FrameCount;
+      if (ch <= 0 || frames <= StreamedOpusRunIn) return TrimOpus(audio);
+      long len = frames - StreamedOpusRunIn;
+      if (samples > 0) len = Math.Min(len, samples);   // the encoder pads the last frame
+      var trimmed = new short[len * ch];
+      Array.Copy(audio.Pcm, StreamedOpusRunIn * ch, trimmed, 0, (int)(len * ch));
+      return new AwcDecodedAudio(trimmed, ch, audio.SampleRate);
+    }
+
+    /// <summary>
+    /// The stream as PCM that is decoded while it is read, for streamed Opus music (the end credits run an hour:
+    /// decoded whole they took 10 s and 700 MB before the first sound). Null for the streams that are decoded whole
+    /// with <see cref="Decode"/> (sound effects, which are short and get their padding trimmed; other codecs).
+    /// The PCM is the same as <see cref="Decode"/> gives.
+    /// </summary>
+    public static IPcmStream OpenStream(AwcStream stream, byte[] data)
+    {
+      if (stream == null || data == null || stream.Codec != AwcCodec.Opus || !stream.IsStreamed || stream.IsMultichannelSource) return null;
+      int channels = stream.Channels <= 0 ? 1 : stream.Channels;
+      if (channels > 2) return null;
+      var pcm = new OpusPcmStream(BuildSpans(stream, data), data, channels, stream.Samples);
+      return pcm.Frames > 0 ? pcm : null;
+    }
+
+    /// <summary>Streamed Opus music decoded packet by packet as it is read; jumps start a few packets early.</summary>
+    private sealed class OpusPcmStream : IPcmStream
+    {
+      // After a jump the decoder starts this many packets (20 ms each) before the target: Opus needs about 80 ms of
+      // packets to reach the state a decode from the start has, so that the output matches it.
+      private const int PreRollPackets = 25;
+
+      private readonly byte[] _data;
+      private readonly int[] _offset;
+      private readonly int[] _length;
+      private readonly long[] _start;   // first sample of each packet in the decoded signal (run-in included)
+      private readonly int _count;
+      private readonly long _raw;       // samples of all packets
+      private readonly short[] _frame;
+      private IOpusDecoder _decoder;
+      private int _next;                // next packet to decode
+      private int _have, _at;           // decoded frames in _frame, and the next one to hand out
+      private long _discard;            // decoded frames still to drop (the run-in, the pre-roll of a jump)
+      private long _position;           // the frame of the track the next Read starts at
+
+      public OpusPcmStream(List<Span> spans, byte[] data, int channels, long samples)
+      {
+        _data = data;
+        Channels = channels;
+        var offset = new List<int>();
+        var length = new List<int>();
+        var start = new List<long>();
+        long raw = 0;
+        foreach (var span in spans)
+        {
+          int skip = span.SkipSamples;
+          long end = span.Offset + span.Size;
+          for (long blockStart = span.Offset; blockStart < end; blockStart += 2048)
+          {
+            int blockLen = (int)Math.Min(2048, end - blockStart);
+            int p = 0;
+            while (p + 2 <= blockLen)
+            {
+              int bytes = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan((int)blockStart + p));
+              if (bytes == 0 || bytes > blockLen - p - 2) break;
+              int n = OpusPacketInfo.GetNumSamples(data.AsSpan((int)blockStart + p + 2, bytes), OpusRate);
+              if (n <= 0 || n > MaxFrameSamples) break;
+              if (skip > 0) skip -= n;   // leading repeat-prefix packets are dropped, as in DecodeOpus
+              else
+              {
+                offset.Add((int)blockStart + p + 2);
+                length.Add(bytes);
+                start.Add(raw);
+                raw += n;
+              }
+              p += 2 + bytes;
+            }
+          }
+        }
+        _offset = offset.ToArray();
+        _length = length.ToArray();
+        _start = start.ToArray();
+        _count = _offset.Length;
+        _raw = raw;
+        _frame = new short[MaxFrameSamples * channels];
+        long frames = Math.Max(0, raw - StreamedOpusRunIn);
+        Frames = samples > 0 ? Math.Min(frames, samples) : frames;
+        Seek(0);
+      }
+
+      public int Channels { get; }
+      public int SampleRate => OpusRate;
+      public long Frames { get; }
+
+      public void Seek(long frame)
+      {
+        frame = Math.Clamp(frame, 0, Frames);
+        long target = frame + StreamedOpusRunIn;
+        // the packet that holds the target sample
+        int k = Array.BinarySearch(_start, target);
+        if (k < 0) k = ~k - 1;
+        k = Math.Clamp(k, 0, _count);
+        int first = Math.Max(0, k - PreRollPackets);
+        _decoder = OpusCodecFactory.CreateDecoder(OpusRate, Channels, null);
+        _next = first;
+        _have = _at = 0;
+        _discard = target - (first < _count ? _start[first] : _raw);
+        _position = frame;
+      }
+
+      public int Read(Span<short> buffer, int frames)
+      {
+        int done = 0;
+        while (done < frames && _position < Frames)
+        {
+          if (_at >= _have)
+          {
+            if (_next >= _count) break;
+            int packet = _next++;
+            int n = OpusPacketInfo.GetNumSamples(_data.AsSpan(_offset[packet], _length[packet]), OpusRate);
+            int decoded = _decoder.Decode(_data.AsSpan(_offset[packet], _length[packet]), _frame.AsSpan(), MaxFrameSamples, false);
+            if (decoded <= 0)
+            {
+              // a packet that does not decode: its length in silence, so that the times after it stay right
+              decoded = n;
+              Array.Clear(_frame, 0, n * Channels);
+            }
+            _have = decoded;
+            _at = (int)Math.Min(_discard, decoded);
+            _discard -= _at;
+            continue;
+          }
+          int take = (int)Math.Min(Math.Min(_have - _at, frames - done), Frames - _position);
+          _frame.AsSpan(_at * Channels, take * Channels).CopyTo(buffer.Slice(done * Channels));
+          _at += take;
+          done += take;
+          _position += take;
+        }
+        return done;
+      }
     }
 
     // Drops the leading Opus pre-skip and the trailing digital-silence padding so the buffer is

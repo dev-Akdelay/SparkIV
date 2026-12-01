@@ -277,6 +277,15 @@ namespace SparkIV.WinUI.Viewers
       {
         throw new NotSupportedException(track.NotPlayable);
       }
+      // Music is decoded while it plays (an hour-long track starts at once); short sounds are decoded whole.
+      var pcm = await Task.Run(() => AwcDecoder.OpenStream(stream, _data));
+      if (pcm != null)
+      {
+        _player.Stop();
+        _player.Load(pcm);
+        Track = track;
+        return;
+      }
       AwcDecodedAudio? audio;
       lock (_decoded)
       {
@@ -315,16 +324,26 @@ namespace SparkIV.WinUI.Viewers
       {
         throw new NotSupportedException(track.NotPlayable);
       }
-      AwcDecodedAudio audio;
-      lock (_decoded)
+      // Music is written while it is decoded, a piece at a time (not all of it in memory first).
+      var pcm = AwcDecoder.OpenStream(stream, _data);
+      if (pcm == null)
       {
-        if (!_decoded.TryGetValue(stream, out audio!))
+        AwcDecodedAudio audio;
+        lock (_decoded)
         {
-          audio = AwcDecoder.Decode(stream, _data);
+          if (!_decoded.TryGetValue(stream, out audio!))
+          {
+            audio = AwcDecoder.Decode(stream, _data);
+          }
         }
+        pcm = new MemoryPcmStream(audio.Pcm, audio.Channels, audio.SampleRate);
       }
-      WriteWav(output, audio);
+      Services.AwcWaveExport.WriteWav(output, pcm);
     }
+
+    /// <summary>Every track of the bank as a WAV file in <paramref name="folder"/>.</summary>
+    public void ExportAllTracks(string folder, Services.AwcWaveExport.Result result) =>
+      Services.AwcWaveExport.ExportBank(_awc, _data, folder, result);
 
     public void ExportAll(Stream output) => throw new NotSupportedException();
 
@@ -336,31 +355,6 @@ namespace SparkIV.WinUI.Viewers
         throw new InvalidDataException("This stream carries no stored audio data.");
       }
       return _data.AsSpan((int)s.DataOffset, (int)s.DataSize).ToArray();
-    }
-
-    private static void WriteWav(Stream stream, AwcDecodedAudio audio)
-    {
-      int channels = audio.Channels;
-      int rate = audio.SampleRate;
-      int dataBytes = audio.Pcm.Length * 2;
-      var w = new BinaryWriter(stream);
-      w.Write(0x46464952);                 // "RIFF"
-      w.Write(36 + dataBytes);
-      w.Write(0x45564157);                 // "WAVE"
-      w.Write(0x20746D66);                 // "fmt "
-      w.Write(16);
-      w.Write((short)1);                   // PCM
-      w.Write((short)channels);
-      w.Write(rate);
-      w.Write(rate * channels * 2);        // byte rate
-      w.Write((short)(channels * 2));      // block align
-      w.Write((short)16);                  // bits per sample
-      w.Write(0x61746164);                 // "data"
-      w.Write(dataBytes);
-      byte[] bytes = new byte[dataBytes];
-      Buffer.BlockCopy(audio.Pcm, 0, bytes, 0, dataBytes);
-      w.Write(bytes);
-      w.Flush();
     }
 
     public void Dispose() => _player.Dispose();

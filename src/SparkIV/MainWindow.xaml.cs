@@ -1097,6 +1097,95 @@ namespace SparkIV.WinUI
       });
     }
 
+    /// <summary>
+    /// Converts the audio banks (.awc) of the selection, or of this folder if nothing is selected, to WAV files: each
+    /// bank becomes a folder with one WAV per track; folders and archives (e.g. Core.Streams.rpf) are searched
+    /// through and keep their structure.
+    /// </summary>
+    private async void ExportWav_Click(object sender, RoutedEventArgs e)
+    {
+      if (_current == null)
+      {
+        return;
+      }
+      Location host = _current;
+      var entries = FileList.SelectedItems.OfType<EntryItem>().Select(i => i.Entry).ToList();
+      if (entries.Count == 0)
+      {
+        entries = host.Directory.ToList();
+      }
+      string? folder = await PickFolderAsync();
+      if (folder == null)
+      {
+        return;
+      }
+
+      var result = new AwcWaveExport.Result();
+      await RunBusyAsync(async () =>
+      {
+        await Task.Run(() =>
+        {
+          foreach (var entry in entries)
+          {
+            ExportWavEntry(host, entry, folder, result, 0);
+          }
+        });
+      });
+      string text = (result.Banks == 1 ? "1 bank, " : result.Banks + " banks, ") + (result.Tracks == 1 ? "1 track" : result.Tracks + " tracks")
+                    + " exported to " + folder + "."
+                    + (result.Skipped > 0 ? " " + result.Skipped + " tracks that can't be converted yet were left out." : "")
+                    + (result.Failed > 0 ? " " + result.Failed + " failed: " + string.Join("; ", result.Errors) : "");
+      ShowMessage(result.Banks == 0 ? InfoBarSeverity.Informational : result.Failed > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success,
+                  result.Banks == 0 ? "No audio banks found" : "Exported as WAV", result.Banks == 0 ? "The selection holds no .awc files." : text);
+    }
+
+    /// <summary>One entry of a WAV export: an .awc bank, or a folder or archive searched through for them.</summary>
+    private void ExportWavEntry(Location host, FSObject entry, string folder, AwcWaveExport.Result result, int depth)
+    {
+      if (entry is Directory dir)
+      {
+        string path = System.IO.Path.Combine(folder, AwcWaveExport.SafeFileName(dir.Name));
+        var inside = new Location(host.Volume, dir);
+        foreach (var child in dir)
+        {
+          ExportWavEntry(inside, child, path, result, depth);
+        }
+        return;
+      }
+
+      var file = (File)entry;
+      string name = file.Name;
+      try
+      {
+        if (name.EndsWith(".awc", StringComparison.OrdinalIgnoreCase))
+        {
+          result.Current = name;
+          byte[] data = file.GetData();
+          if (!AwcWaveExport.IsAwc(data))
+          {
+            return;
+          }
+          var awc = Viewers.AudioViewer.ParseNamed(file, data);
+          AwcWaveExport.ExportBank(awc, data, System.IO.Path.Combine(folder, AwcWaveExport.SafeFileName(System.IO.Path.GetFileNameWithoutExtension(name))), result);
+        }
+        else if (depth < 4 && name.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase))
+        {
+          // An archive inside the one open: opened like a double-click, then searched through.
+          var nested = _volumes.OpenNested(host, file).Root;
+          string path = System.IO.Path.Combine(folder, AwcWaveExport.SafeFileName(name));
+          foreach (var child in nested.Directory)
+          {
+            ExportWavEntry(nested, child, path, result, depth + 1);
+          }
+        }
+      }
+      catch (Exception ex) when (ex is IOException or InvalidDataException or NotSupportedException or UnauthorizedAccessException or InvalidOperationException)
+      {
+        result.Failed++;
+        result.AddError(name + ": " + ex.Message);
+      }
+    }
+
     /// <summary>Writes a file, or a folder with everything in it. Returns the number of files.</summary>
     private static int ExportEntry(FSObject entry, string folder)
     {
@@ -1294,6 +1383,7 @@ namespace SparkIV.WinUI
       FilterBox.IsEnabled = open;
       ExportButton.IsEnabled = open && FileList.SelectedItems.Count > 0;
       ExportAllButton.IsEnabled = open;
+      ExportWavButton.IsEnabled = open;
       // Changing files only in edit mode, and not in RDR2's or GTA VI's archives (writing them is untested).
       bool readOnly = open && Volumes.IsReadOnly(_current!.Volume);
       EditModeButton.IsEnabled = !readOnly;

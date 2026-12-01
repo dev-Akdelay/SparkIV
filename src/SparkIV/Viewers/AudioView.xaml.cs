@@ -77,6 +77,7 @@ namespace SparkIV.WinUI.Viewers
       ExportAllButton.IsEnabled = bank.SupportsMultichannelExport;
       ExportAllButton.Visibility = bank.SupportsMultichannelExport || bank is IvaudBank ? Visibility.Visible : Visibility.Collapsed;
       ExportRawButton.Visibility = bank.SupportsRawExport ? Visibility.Visible : Visibility.Collapsed;
+      ExportAllTracksButton.Visibility = bank is AwcBank ? Visibility.Visible : Visibility.Collapsed;
 
       // The slider seeks when the mouse lets go of it, not when it is pressed or on every step of a drag.
       // The slider moves its value on the press itself, before a handler on the slider hears of it, so the
@@ -497,6 +498,36 @@ namespace SparkIV.WinUI.Viewers
       }
     }
 
+    private async void ExportAllTracks_Click(object sender, RoutedEventArgs e)
+    {
+      if (_bank is not AwcBank awc)
+      {
+        return;
+      }
+      var picker = new Windows.Storage.Pickers.FolderPicker();
+      picker.FileTypeFilter.Add("*");
+      WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(_context.Window));
+      var picked = await picker.PickSingleFolderAsync();
+      if (picked == null)
+      {
+        return;
+      }
+      string folder = Path.Combine(picked.Path, Services.AwcWaveExport.SafeFileName(Path.GetFileNameWithoutExtension(_context.File.Name)));
+      var result = new Services.AwcWaveExport.Result();
+      try
+      {
+        await Task.Run(() => awc.ExportAllTracks(folder, result));
+        string text = folder + "   ·   " + (result.Tracks == 1 ? "1 track" : result.Tracks + " tracks")
+                      + (result.Skipped > 0 ? ", " + result.Skipped + " that can't be converted yet left out" : "")
+                      + (result.Failed > 0 ? ", " + result.Failed + " failed: " + string.Join("; ", result.Errors) : "");
+        _context.ShowMessage(result.Failed > 0 ? "Exported with errors" : "Exported", text, result.Failed > 0);
+      }
+      catch (Exception ex)
+      {
+        _context.ShowMessage("Could not export the tracks", ex.Message, true);
+      }
+    }
+
     private async void ExportRaw_Click(object sender, RoutedEventArgs e)
     {
       if (SelectedTrack is not IAudioTrack track)
@@ -576,46 +607,52 @@ namespace SparkIV.WinUI.Viewers
     public object Load(RageLib.FileSystem.Common.File file, byte[] data)
     {
       // GTA VI audio wave containers start with "ADAT".
-      if (data.Length >= 4 && data[0] == 'A' && data[1] == 'D' && data[2] == 'A' && data[3] == 'T')
+      if (Services.AwcWaveExport.IsAwc(data))
       {
-        var awc = AwcFile.Parse(data);
-        bool rdr2 = file.SourceGame == "RDR2";
-        // RDR2: the track names of the strings database SparkIV ships (the "AudioTracks" list; a stream id is the
-        // 29-bit joaat of its name). Confirmed names are sure, the others likely.
-        if (rdr2 && Services.Rdr2Support.Current?.Names is RageLib.Rdr2.Pc.Rdr2Names rdr2Names)
-        {
-          foreach (var stream in awc.Streams)
-          {
-            if (stream.Id == 0 || !string.IsNullOrEmpty(stream.KnownName)) continue;
-            string? name = rdr2Names.Lookup(RageLib.Rdr2.Pc.Rdr2Names.Kind.AudioTracks, stream.Id, null, out bool confirmed);
-            if (string.IsNullOrEmpty(name)) continue;
-            stream.KnownName = name.ToUpperInvariant();
-            stream.NameConfidence = confirmed ? RageLib.Common.NameConfidence.Sure : RageLib.Common.NameConfidence.Likely;
-          }
-        }
-        // RDR2: names SparkIV research found that the database lacks (data/names/rdr2/audio.tsv).
-        if (rdr2)
-        {
-          try { RageLib.GtaVI.Audio.AwcNames.ApplyRdr2(awc); }
-          catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        }
-        // Then the sound names shipped with SparkIV for the streams still unnamed (many sounds are in both games),
-        // and for GTA VI the names of speech streams recovered from the game's conversation metadata (read once,
-        // then cached).
-        string? exe = RageLib.FileSystem.GtaVIFileSystem.LoadedExecutable;
-        try
-        {
-          RageLib.GtaVI.Audio.AwcNames.Apply(awc, !rdr2 && exe != null ? Path.GetDirectoryName(exe)! : null);
-        }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
-        {
-          // Without names the streams show their hashes, as before.
-        }
-        return new AwcBank(awc, data);
+        return new AwcBank(ParseNamed(file, data), data);
       }
       var audio = new AudioFile();
       audio.Open(new MemoryStream(data));
       return new IvaudBank(audio);
+    }
+
+    /// <summary>An audio wave container with the track names SparkIV knows (shown by the viewer, used by exports).</summary>
+    internal static AwcFile ParseNamed(RageLib.FileSystem.Common.File file, byte[] data)
+    {
+      var awc = AwcFile.Parse(data);
+      bool rdr2 = file.SourceGame == "RDR2";
+      // RDR2: the track names of the strings database SparkIV ships (the "AudioTracks" list; a stream id is the
+      // 29-bit joaat of its name). Confirmed names are sure, the others likely.
+      if (rdr2 && Services.Rdr2Support.Current?.Names is RageLib.Rdr2.Pc.Rdr2Names rdr2Names)
+      {
+        foreach (var stream in awc.Streams)
+        {
+          if (stream.Id == 0 || !string.IsNullOrEmpty(stream.KnownName)) continue;
+          string? name = rdr2Names.Lookup(RageLib.Rdr2.Pc.Rdr2Names.Kind.AudioTracks, stream.Id, null, out bool confirmed);
+          if (string.IsNullOrEmpty(name)) continue;
+          stream.KnownName = name.ToUpperInvariant();
+          stream.NameConfidence = confirmed ? RageLib.Common.NameConfidence.Sure : RageLib.Common.NameConfidence.Likely;
+        }
+      }
+      // RDR2: names SparkIV research found that the database lacks (data/names/rdr2/audio.tsv).
+      if (rdr2)
+      {
+        try { RageLib.GtaVI.Audio.AwcNames.ApplyRdr2(awc); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+      }
+      // Then the sound names shipped with SparkIV for the streams still unnamed (many sounds are in both games),
+      // and for GTA VI the names of speech streams recovered from the game's conversation metadata (read once,
+      // then cached).
+      string? exe = RageLib.FileSystem.GtaVIFileSystem.LoadedExecutable;
+      try
+      {
+        RageLib.GtaVI.Audio.AwcNames.Apply(awc, !rdr2 && exe != null ? Path.GetDirectoryName(exe)! : null);
+      }
+      catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+      {
+        // Without names the streams show their hashes, as before.
+      }
+      return awc;
     }
 
     public FrameworkElement CreateView(ViewerContext context, object loaded) => new AudioView(context, (IAudioBank)loaded);
