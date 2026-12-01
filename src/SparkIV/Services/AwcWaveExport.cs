@@ -115,22 +115,30 @@ namespace SparkIV.WinUI.Services
         var audio = AwcDecoder.Decode(stream, data);
         pcm = new MemoryPcmStream(audio.Pcm, audio.Channels, audio.SampleRate);
       }
-      WriteWav(output, pcm);
+      WriteWav(output, pcm, AwcDecoder.IsSeamlessLoop(stream, data));
     }
 
-    /// <summary>16-bit PCM WAV of a stream, written a piece at a time.</summary>
-    public static void WriteWav(Stream stream, IPcmStream pcm)
+    /// <summary>
+    /// 16-bit PCM WAV of a stream, written a piece at a time. <paramref name="loop"/> adds a sampler chunk ("smpl")
+    /// that marks the whole track as a loop: programs that read it (samplers, audio middleware, some editors) then
+    /// repeat the track without a gap, as the game does. The audio itself is the same either way; simple players
+    /// ignore the chunk and start every repeat from silence, which clicks on music that ends mid-wave.
+    /// </summary>
+    public static void WriteWav(Stream stream, IPcmStream pcm, bool loop = false)
     {
       int channels = pcm.Channels;
       long dataBytes = pcm.Frames * channels * 2;
-      if (dataBytes > uint.MaxValue - 36)
+      const int SmplSize = 36 + 24;        // sampler header + one loop
+      loop = loop && pcm.Frames > 1 && pcm.Frames <= uint.MaxValue;
+      int extra = loop ? 8 + SmplSize : 0;
+      if (dataBytes > uint.MaxValue - 36 - extra)
       {
         throw new NotSupportedException("The track is too long for a WAV file (more than 4 GB).");
       }
       var w = new BinaryWriter(stream);
       int rate = pcm.SampleRate;
       w.Write(0x46464952);                 // "RIFF"
-      w.Write((uint)(36 + dataBytes));
+      w.Write((uint)(36 + extra + dataBytes));
       w.Write(0x45564157);                 // "WAVE"
       w.Write(0x20746D66);                 // "fmt "
       w.Write(16);
@@ -140,6 +148,26 @@ namespace SparkIV.WinUI.Services
       w.Write(rate * channels * 2);        // byte rate
       w.Write((short)(channels * 2));      // block align
       w.Write((short)16);                  // bits per sample
+      if (loop)
+      {
+        w.Write(0x6C706D73);               // "smpl"
+        w.Write(SmplSize);
+        w.Write(0);                        // manufacturer
+        w.Write(0);                        // product
+        w.Write((uint)(1000000000L / rate)); // sample period in ns
+        w.Write(60);                       // MIDI unity note (middle C: played at its own pitch)
+        w.Write(0);                        // MIDI pitch fraction
+        w.Write(0);                        // SMPTE format
+        w.Write(0);                        // SMPTE offset
+        w.Write(1);                        // loops
+        w.Write(0);                        // sampler data
+        w.Write(0);                        // cue point id
+        w.Write(0);                        // type: forward
+        w.Write(0);                        // start (first frame)
+        w.Write((uint)(pcm.Frames - 1));   // end (last frame, inclusive)
+        w.Write(0);                        // fraction
+        w.Write(0);                        // play count: endless
+      }
       w.Write(0x61746164);                 // "data"
       w.Write((uint)dataBytes);
 

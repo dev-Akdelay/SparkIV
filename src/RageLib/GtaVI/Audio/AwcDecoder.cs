@@ -131,6 +131,34 @@ namespace RageLib.GtaVI.Audio
     }
 
     /// <summary>
+    /// Whether a streamed Opus music channel is a seamless loop: its run-in (the 1920 samples in front of the track,
+    /// see <see cref="StreamedOpusRunIn"/>) repeats the track's end, so that the end joins the start without a seam.
+    /// Compares the last 20 ms of the run-in with the last 20 ms of the track. False for silence (a stinger that
+    /// fades out has nothing to compare) and for every other kind of stream.
+    /// </summary>
+    public static bool IsSeamlessLoop(AwcStream stream, byte[] data)
+    {
+      var pcm = OpenStream(stream, data);
+      if (pcm == null || pcm.Frames < 4 * StreamedOpusRunIn) return false;
+      const int Window = StreamedOpusRunIn / 2;
+      int ch = pcm.Channels;
+      var head = DecodeOpus(BuildSpans(stream, data), data, ch, 1).Pcm;
+      if (head.Length < StreamedOpusRunIn * ch) return false;
+      var tail = new short[Window * ch];
+      pcm.Seek(pcm.Frames - Window);
+      if (pcm.Read(tail, Window) != Window) return false;
+      double signal = 0, diff = 0;
+      for (int i = 0; i < Window * ch; i++)
+      {
+        double a = tail[i], b = head[(StreamedOpusRunIn - Window) * ch + i];
+        signal += a * a;
+        diff += (a - b) * (a - b);
+      }
+      double rms = Math.Sqrt(signal / (Window * ch));
+      return rms > 64 && Math.Sqrt(diff / (Window * ch)) < 0.1 * rms;
+    }
+
+    /// <summary>
     /// The stream as PCM that is decoded while it is read, for streamed Opus music (the end credits run an hour:
     /// decoded whole they took 10 s and 700 MB before the first sound). Null for the streams that are decoded whole
     /// with <see cref="Decode"/> (sound effects, which are short and get their padding trimmed; other codecs).

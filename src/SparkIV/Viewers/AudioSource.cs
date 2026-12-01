@@ -338,7 +338,7 @@ namespace SparkIV.WinUI.Viewers
         }
         pcm = new MemoryPcmStream(audio.Pcm, audio.Channels, audio.SampleRate);
       }
-      Services.AwcWaveExport.WriteWav(output, pcm);
+      Services.AwcWaveExport.WriteWav(output, pcm, AwcDecoder.IsSeamlessLoop(stream, _data));
     }
 
     /// <summary>Every track of the bank as a WAV file in <paramref name="folder"/>.</summary>
