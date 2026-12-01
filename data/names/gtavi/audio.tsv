@@ -776,6 +776,7 @@ hash	text	status	sources	evidence	bank	count	note
 04c0722b	BEAR_SWALLOW_03	likely	sparkiv	hash29,family:3,bank-word,shared-banks:1	audio.rpf/sfx/core.animals.rpf/bear.utility.awc	1	method:awc-family-gpu (stem word in the bank name)
 04c12259	IDLE_CALL_05	likely	sparkiv	hash29,family:20,stem-state,shared-banks:2	audio.rpf/sfx/core.animals.rpf/dodo.awc	2	method:shared-family+gpu-stem (two common words (3.9 chance hits in 9e6))
 04c2bd53	IDLE_35	guess	sparkiv	hash29,family:43,wave32	audio.rpf/sfx/core.animals.rpf/flamingo.awc	2	method:awc-family
+04c2e653	arp_bender_haptics	likely	sparkiv	hash29,bank-name,wave32	audio.rpf/sfx/Core.Streams.rpf/cell_ringtone_arp_bender.awc	1	both tracks of the bank: <stem>_haptics (bass only, controller vibration) and <stem>_speaker (full mix); the pair matches the stem's inner joaat state
 04c3e6b0	BARETHROATED_BELLBIRD_OUT_02	verified	sparkiv	hash29,bank-name,family:3,content:bank-family,wave32	audio.rpf/sfx/core.ambience.bankloaded.rpf/barethroated_bellbird.awc	1	method:awc-family
 04c6b951	HOOT_SEQUENCE_01	likely	sparkiv	hash29,family:14,stem-state,shared-banks:3	audio.rpf/sfx/core.animals.rpf/capuchin.awc	3	method:shared-family+gpu-stem (common word + word (43 chance hits in 1e8))
 04c7fb58	WHINE_SAD_04	likely	sparkiv	hash29,family:16,stem-state,shared-banks:12	audio.rpf/sfx/core.animals.rpf/dog.bordercollie.awc	12	method:shared-family+gpu-stem (two common words (3.9 chance hits in 9e6))
@@ -1109,6 +1110,7 @@ hash	text	status	sources	evidence	bank	count	note
 06cc4373	WHINNY_SHORT_04	likely	rdr2-audiotracks,sparkiv	hash29,rdr2-name,family:9	audio.rpf/sfx/core.animals.rpf/horse_01.awc	2	method:awc-family
 06cd341e	MOAN_13	guess	sparkiv	hash29,family:24	audio.rpf/sfx/core.animals.rpf/sheep.awc	1	method:awc-family
 06d01635	BEAR_SCREAM_14	likely	sparkiv	hash29,family:14,bank-word,shared-banks:1	audio.rpf/sfx/core.ambience.bankloaded.rpf/bear_b.awc	1	method:awc-family-gpu (stem word in the bank name)
+06d22fb3	nice_chord_haptics	likely	sparkiv	hash29,bank-name,wave32	audio.rpf/sfx/Core.Streams.rpf/cell_ringtone_nice_chord.awc	1	both tracks of the bank: <stem>_haptics (bass only, controller vibration) and <stem>_speaker (full mix); the pair matches the stem's inner joaat state
 06d672a1	TUG_13	guess	sparkiv	hash29,family:20	audio.rpf/sfx/core.animals.rpf/dog.rottweiler.awc	6	method:awc-family
 06d80d1f	ATTACK_CRY_01	likely	rdr2-audiotracks,sparkiv	hash29,rdr2-bank,rdr2-name,family:11	audio.rpf/sfx/core.animals.rpf/coyote.awc	1	method:awc-family
 06d979bd	BOATING_RIFF_03	guess	sparkiv	hash29,family:3,shared-banks:13	audio.rpf/sfx/Core.Speech.Ped.rpf/23916F172B2FEC44.awc	13	method:speech-family-gpu
@@ -2174,6 +2176,7 @@ hash	text	status	sources	evidence	bank	count	note
 0dd24c6c	BOAR_SCREAM_02	verified	sparkiv	hash29,bank-name,family:9,content:bank-family,wave32	audio.rpf/sfx/core.animals.rpf/boar.awc	2	method:awc-family
 0dd2dba4	CHICKEN_07	verified	sparkiv	hash29,bank-name,family:8,content:bank-family,wave32	audio.rpf/sfx/core.ambience.bankloaded.rpf/chicken.awc	1	method:awc-family
 0dd33c29	BARK_LUNGE_03	likely	sparkiv	hash29,family:12,stem-state,shared-banks:12	audio.rpf/sfx/core.animals.rpf/dog.bordercollie.awc	12	method:shared-family+gpu-stem (two common words (3.9 chance hits in 9e6))
+0dd400d4	perky_ringtone_haptics	likely	sparkiv	hash29,bank-name,wave32	audio.rpf/sfx/Core.Streams.rpf/cell_perky_ringtone.awc	1	both tracks of the bank: <stem>_haptics (bass only, controller vibration) and <stem>_speaker (full mix); the pair matches the stem's inner joaat state
 0dd4639f	OFFICER_DOWN_01	guess	sparkiv	hash29,family:3,shared-banks:66	audio.rpf/sfx/Core.Speech.Ped.rpf/037EA5D31178A516.awc	66	method:speech-family-gpu
 0dd55046	FEMALE_COUGH_SICK_02	likely	rdr2-audiotracks,sparkiv	hash29,rdr2-bank,rdr2-name,family:20	audio.rpf/sfx/core.ambience.waveloaded.rpf/ped_coughs.awc	1	method:awc-family
 0dd8bb5c	ODR4_AFAE_32	guess	sparkiv	hash29,family:11	audio.rpf/sfx/core.resident.rpf/surfaces.footsteps.footstep_materials.awc	1	method:awc-family
@@ -2587,6 +2590,7 @@ hash	text	status	sources	evidence	bank	count	note
 1072aa1c	IDLE_CHITTER_19	guess	sparkiv	hash29,family:22	audio.rpf/sfx/core.animals.rpf/ibis.awc	1	method:awc-family
 10739e6b	LAW_INTERACT_CONFRONT_02	likely	sparkiv,rdr2-audiotracks	hash29,family:4,shared-banks:2,rdr2-name	audio.rpf/sfx/Core.Speech.Ped.rpf/9C424199704104B2.awc	2	method:speech-family-rdr2
 10742784	PANT_FAST_07	likely	sparkiv	hash29,family:29,stem-state,shared-banks:2	audio.rpf/sfx/core.animals.rpf/dog.utility.awc	2	method:shared-family+gpu-stem (two common words (3.9 chance hits in 9e6))
+10759149	plucky_ringer_speaker	likely	sparkiv	hash29,bank-name,wave32	audio.rpf/sfx/Core.Streams.rpf/cell_ringtone_plucky_ringer.awc	1	both tracks of the bank: <stem>_haptics (bass only, controller vibration) and <stem>_speaker (full mix); the pair matches the stem's inner joaat state
 1078d307	BLOWHOLE_05	likely	sparkiv	hash29,family:7,stem-state,shared-banks:3	audio.rpf/sfx/core.animals.rpf/dolphin.awc	3	method:shared-family+gpu-stem (one word (0.01 chance hits))
 107c54d6	LISTENING_DISAGREE_03	guess	sparkiv	hash29,family:3,shared-banks:1	audio.rpf/sfx/Core.Speech.Ped.rpf/4E75C46A54DA119B.awc	1	method:speech-family-gpu
 107f0125	ACTIVE_BUZZING_04	likely	sparkiv	hash29,family:5,bank-word,shared-banks:1	audio.rpf/sfx/core.resident.rpf/electric_light_fluorescent_tube_buzzing_01_low_end.awc	1	method:awc-family-gpu (stem word in the bank name)
@@ -2644,6 +2648,7 @@ hash	text	status	sources	evidence	bank	count	note
 10c972c1	CHEER_ON_02	guess	sparkiv	hash29,family:2,shared-banks:1	audio.rpf/sfx/Core.Speech.Ped.rpf/C43E4262257AEEFF.awc	1	method:speech-family-gpu
 10c9c8bc	MONKEY_CAPUCHIN_SCREECH_07	likely	sparkiv	hash29,family:7,stem-state,shared-banks:2,wave32	audio.rpf/sfx/core.ambience.bankloaded.rpf/monkey_capuchin_a.awc	2	method:shared-family+gpu-stem (domain search, three words (2-25 chance hits): extends a known stem)
 10cceae2	BARK_SEQ_18	likely	sparkiv	hash29,family:24,stem-state,shared-banks:3	audio.rpf/sfx/core.animals.rpf/dog.bordercollie.awc	3	method:shared-family+gpu-stem (two common words (3.9 chance hits in 9e6))
+10ccf830	slipstick_haptics	likely	sparkiv	hash29,bank-name,wave32	audio.rpf/sfx/Core.Streams.rpf/cell_ringtone_slipstick.awc	1	both tracks of the bank: <stem>_haptics (bass only, controller vibration) and <stem>_speaker (full mix); the pair matches the stem's inner joaat state
 10cf09fc	SCRATCH_BODY_06	likely	sparkiv	hash29,family:11,stem-state,shared-banks:2	audio.rpf/sfx/core.animals.rpf/cat.utility.awc	2	method:shared-family+gpu-stem (domain search, two words (0.01-0.04 chance hits))
 10d79367	STRUGGLE_08	guess	sparkiv	hash29,family:8	audio.rpf/sfx/core.animals.rpf/coyote.awc	1	method:awc-family
 10d82a42	INJURED_BREATH_04	likely	rdr2-audiotracks,sparkiv	hash29,rdr2-name,family:22	audio.rpf/sfx/core.animals.rpf/panther.awc	7	method:awc-family
@@ -2691,8 +2696,10 @@ hash	text	status	sources	evidence	bank	count	note
 111a48b7	MOAN_19	guess	sparkiv	hash29,family:24	audio.rpf/sfx/core.animals.rpf/sheep.awc	1	method:awc-family
 111b4c3e	HANGING_CHAIN_08	likely	sparkiv	hash29,family:15,bank-word,shared-banks:1	audio.rpf/sfx/core.ambience.bankloaded.rpf/hanging_chains.awc	1	method:awc-family-gpu (stem word in the bank name)
 111b74cc	TAKE_OFF_LAND_05	guess	sparkiv	hash29,family:14,stem-state,shared-banks:2	audio.rpf/sfx/core.animals.rpf/macaw.awc	2	method:shared-family+gpu-stem (domain search, three words (25 chance hits)); three-word hit among about 25 chance hits; TAKEOFF_LAND is the same sound in other birds
+111d3411	perky_ringtone_speaker	likely	sparkiv	hash29,bank-name,wave32	audio.rpf/sfx/Core.Streams.rpf/cell_perky_ringtone.awc	1	both tracks of the bank: <stem>_haptics (bass only, controller vibration) and <stem>_speaker (full mix); the pair matches the stem's inner joaat state
 111f5ef2	MARKET_ACTIVITY_WALLA_07	verified	sparkiv	hash29,bank-name,family:15,content:bank-family	audio.rpf/sfx/core.ambience.bankloaded.rpf/market_activity.awc	1	method:awc-family
 111fb47d	DISPATCH_NEGATIVE_03	guess	sparkiv	hash29,family:9,shared-banks:4	audio.rpf/sfx/Core.Speech.Ped.rpf/7A98C1354B2F9597.awc	4	method:speech-family-gpu
+111fc464	simple_synth_haptics	likely	sparkiv	hash29,bank-name,wave32	audio.rpf/sfx/Core.Streams.rpf/cell_ringtone_simple_synth.awc	1	both tracks of the bank: <stem>_haptics (bass only, controller vibration) and <stem>_speaker (full mix); the pair matches the stem's inner joaat state
 1120f66a	PULL_OVER_02	guess	sparkiv	hash29,family:2,shared-banks:4	audio.rpf/sfx/Core.Speech.Ped.rpf/7A98C1354B2F9597.awc	4	method:speech-family-gpu
 112193e2	DISTANT_ALLEYWAYS_CAN_ROLLS_04	verified	sparkiv	hash29,bank-name,family:10,content:bank-family	audio.rpf/sfx/core.ambience.waveloaded.rpf/distant_alleyways_can_rolls.awc	1	method:awc-family
 11241e18	SQUAWK_29	likely	sparkiv	hash29,family:30,stem-state,shared-banks:1	audio.rpf/sfx/core.animals.rpf/macaw.awc	1	method:shared-family+gpu-stem (one word (0.01 chance hits))
@@ -2780,6 +2787,7 @@ hash	text	status	sources	evidence	bank	count	note
 119a80d9	RIVER_DISTANT_SLOW_DEEP_04	verified	sparkiv	hash29,bank-name,family:8,content:bank-family,wave32	audio.rpf/sfx/core.resident.rpf/river_distant_slow_deep.awc	1	method:awc-family
 119bee0e	SNEEZE_03	likely	rdr2-audiotracks,sparkiv	hash29,rdr2-name,family:5	audio.rpf/sfx/core.animals.rpf/dog.utility.awc	2	method:awc-family
 119d2862	DRINK_03	guess	sparkiv	hash29,family:19	audio.rpf/sfx/core.animals.rpf/dog.utility.awc	1	method:awc-family
+119d5e75	synth_arp_haptics	likely	sparkiv	hash29,bank-name,wave32	audio.rpf/sfx/Core.Streams.rpf/cell_ringtone_synth_arp.awc	1	both tracks of the bank: <stem>_haptics (bass only, controller vibration) and <stem>_speaker (full mix); the pair matches the stem's inner joaat state
 119df0dc	TAKEOFF_LAND_11	likely	sparkiv	hash29,family:15,stem-state,shared-banks:2	audio.rpf/sfx/core.animals.rpf/chickadee.awc	2	method:shared-family+gpu-stem (domain search, two words (0.01-0.04 chance hits))
 11a67142	PIG_EXCITED_15	verified	sparkiv	hash29,bank-name,family:17,content:bank-family	audio.rpf/sfx/core.animals.rpf/pig.awc	1	method:awc-family
 11a6a6cf	BARETHROATED_BELLBIRD_02_OUT_01	verified	sparkiv	hash29,bank-name,family:3,stem-state,listened@gtavi:audio.rpf/sfx/core.ambience.bankloaded.rpf/barethroated_bellbird.awc,content:bank-family,wave32	audio.rpf/sfx/core.ambience.bankloaded.rpf/barethroated_bellbird.awc	1	method:suffix-inversion+gpu-stem (0.0006 chance hits); second set of the IN/OUT families; listened 2026-11-28: falling notes, a variant; same ids in rdr2:x64/audio/sfx/STREAMED_AMBIENCE/BARETHROATED_BELLBIRD.awc
@@ -2791,6 +2799,7 @@ hash	text	status	sources	evidence	bank	count	note
 11b15612	DISTANT_ALLEYWAYS_TRASH_THROW_LONG_07	verified	sparkiv	hash29,bank-name,family:10,content:bank-family	audio.rpf/sfx/core.ambience.waveloaded.rpf/distant_alleyways_trash_throw_long.awc	1	method:awc-family
 11b2bcc3	SCREAM_13	guess	sparkiv	hash29,family:16	audio.rpf/sfx/core.animals.rpf/macaquerhesus.awc	3	method:awc-family
 11b46716	ENGINE_IDLE_02	likely	sparkiv	hash29,family:5,stem-state,shared-banks:8	audio.rpf/sfx/core.vehicles.engines.rpf/(unnamed)/13419D9B0F95839E.awc	8	method:shared-family+gpu-stem (two common words (3.9 chance hits in 9e6))
+11b5a6fd	nice_chord_speaker	likely	sparkiv	hash29,bank-name,wave32	audio.rpf/sfx/Core.Streams.rpf/cell_ringtone_nice_chord.awc	1	both tracks of the bank: <stem>_haptics (bass only, controller vibration) and <stem>_speaker (full mix); the pair matches the stem's inner joaat state
 11b6a4c1	CAN_I_HELP_YOU_02	likely	sparkiv,rdr2-audiotracks	hash29,family:5,shared-banks:274,rdr2-name	audio.rpf/sfx/Core.Speech.Ped.rpf/00C8AF2D40B8A514.awc	274	method:speech-family-rdr2
 11b8435c	IDLE_CALL_20	likely	sparkiv	hash29,family:20,stem-state,shared-banks:1	audio.rpf/sfx/core.animals.rpf/ibis.awc	1	method:shared-family+gpu-stem (two common words (3.9 chance hits in 9e6))
 11ba5d54	ATTACK_03	likely	rdr2-audiotracks,sparkiv	hash29,rdr2-bank,rdr2-name,family:9	audio.rpf/sfx/core.animals.rpf/muskrat.awc	8	method:awc-family
@@ -2884,6 +2893,7 @@ hash	text	status	sources	evidence	bank	count	note
 1239a8f2	PIG_SCREAM_17	verified	sparkiv	hash29,bank-name,family:16,content:bank-family	audio.rpf/sfx/core.animals.rpf/pig.awc	1	method:awc-family
 123a5435	CHICKEN_DISTURB_03	likely	sparkiv	hash29,family:4,bank-word,shared-banks:1	audio.rpf/sfx/core.ambience.bankloaded.rpf/chicken.awc	1	method:awc-family-gpu (stem word in the bank name)
 123ca3b7	BULLET_IMPACT_METAL_RATTLE_29	verified	sparkiv	hash29,bank-name,family:30,content:bank-family	audio.rpf/sfx/core.resident.rpf/bullet_impact_metal_rattle.awc	1	method:awc-family
+123f01f1	slipstick_speaker	likely	sparkiv	hash29,bank-name,wave32	audio.rpf/sfx/Core.Streams.rpf/cell_ringtone_slipstick.awc	1	both tracks of the bank: <stem>_haptics (bass only, controller vibration) and <stem>_speaker (full mix); the pair matches the stem's inner joaat state
 123fee7a	BEAR_SCREAM_01	likely	sparkiv	hash29,family:14,bank-word,shared-banks:1	audio.rpf/sfx/core.ambience.bankloaded.rpf/bear_b.awc	1	method:awc-family-gpu (stem word in the bank name)
 12469635	INJURED_CRY_04	likely	sparkiv	hash29,family:12,stem-state,shared-banks:2	audio.rpf/sfx/core.animals.rpf/goat.awc	2	method:shared-family+gpu-stem (two common words (3.9 chance hits in 9e6))
 1246dc31	WOLF_HOWL_LONG_03	verified	sparkiv	hash29,bank-name,family:9,content:bank-family,wave32	audio.rpf/sfx/core.ambience.bankloaded.rpf/wolf_howl.awc	1	method:awc-family
@@ -3282,6 +3292,7 @@ hash	text	status	sources	evidence	bank	count	note
 14b99259	FLIGHT_30	likely	sparkiv	hash29,family:30,stem-state,shared-banks:1	audio.rpf/sfx/core.animals.rpf/parakeet.awc	1	method:shared-family+gpu-stem (one word (0.01 chance hits))
 14b9c175	MISSING_MALE_03	guess	sparkiv	hash29,family:3,shared-banks:1	audio.rpf/sfx/Core.Speech.Ped.rpf/39FE650DED0CA347.awc	1	method:speech-family-gpu
 14ba000f	JUMP_03	likely	rdr2-audiotracks,sparkiv	hash29,rdr2-name,family:14	audio.rpf/sfx/core.animals.rpf/canetoad.awc	3	method:awc-family
+14ba4f51	ifruit_ringtone_01_speaker	likely	sparkiv	hash29,bank-name,wave32	audio.rpf/sfx/Core.Streams.rpf/cell_ringtone_ifruit_marimba.awc	1	both tracks of the bank: <stem>_haptics (bass only, controller vibration) and <stem>_speaker (full mix); the pair matches the stem's inner joaat state
 14bb4011	JUMP_01	likely	rdr2-audiotracks,sparkiv	hash29,rdr2-name,family:14	audio.rpf/sfx/core.animals.rpf/canetoad.awc	4	method:awc-family
 14bd9cf0	TALK_13	guess	sparkiv	hash29,family:24	audio.rpf/sfx/core.animals.rpf/humpback.awc	5	method:awc-family
 14bde829	CAROLINA_GRASSHOPPER_START_02	verified	sparkiv	hash29,bank-name,family:7,content:bank-family	audio.rpf/sfx/core.ambience.bankloaded.rpf/carolina_grasshopper.awc	1	method:awc-family
@@ -3723,6 +3734,7 @@ hash	text	status	sources	evidence	bank	count	note
 17bdc419	BARK_05	likely	rdr2-audiotracks,sparkiv	hash29,rdr2-bank,rdr2-name,family:43,wave32	audio.rpf/sfx/core.animals.rpf/dog.rottweiler.awc	15	method:awc-family
 17bdd36a	INTERIOR_MOO_09	likely	sparkiv	hash29,family:10,bank-word,shared-banks:1	audio.rpf/sfx/core.ambience.waveloaded.rpf/cows_interior.awc	1	method:awc-family-gpu (stem word in the bank name)
 17bf7bea	STRESSED_06	likely	sparkiv	hash29,family:8,stem-state,shared-banks:2	audio.rpf/sfx/core.animals.rpf/horse_01.awc	2	method:shared-family+gpu-stem (one word (0.01 chance hits))
+17bf855b	plucky_ringer_haptics	likely	sparkiv	hash29,bank-name,wave32	audio.rpf/sfx/Core.Streams.rpf/cell_ringtone_plucky_ringer.awc	1	both tracks of the bank: <stem>_haptics (bass only, controller vibration) and <stem>_speaker (full mix); the pair matches the stem's inner joaat state
 17c02dac	PURR_11	likely	rdr2-audiotracks,sparkiv	hash29,rdr2-bank,rdr2-name,family:12	audio.rpf/sfx/core.animals.rpf/panther.awc	1	method:awc-family
 17c24498	SQUEAK_12	likely	sparkiv	hash29,family:24,stem-state,shared-banks:3	audio.rpf/sfx/core.animals.rpf/manatee.awc	3	method:shared-family+gpu-stem (domain search, one word (0.00 chance hits))
 17c28185	SISKIN_ONESHOTS_08	verified	sparkiv	hash29,bank-name,family:10,content:bank-family,wave32	audio.rpf/sfx/core.ambience.bankloaded.rpf/siskin.awc	1	method:awc-family
@@ -4117,6 +4129,7 @@ hash	text	status	sources	evidence	bank	count	note
 1a45cd2b	TERMITE_CLICK_02	likely	sparkiv	hash29,family:6,bank-word,shared-banks:1	audio.rpf/sfx/core.ambience.bankloaded.rpf/termite_unsorted.awc	1	method:awc-family-gpu (stem word in the bank name)
 1a48ef66	GLASS_IMPACT_07	verified	sparkiv	hash29,bank-name,family:20,content:bank-family	audio.rpf/sfx/core.resident.rpf/collisions.glass.legacy.awc	1	method:awc-family
 1a4920cd	GREET_AGAIN_01	likely	sparkiv,rdr2-audiotracks	hash29,family:2,shared-banks:518,rdr2-name	audio.rpf/sfx/Core.Speech.Ped.rpf/00C8AF2D40B8A514.awc	518	method:speech-family-rdr2
+1a4d339f	ifruit_ringtone_01_haptics	likely	sparkiv	hash29,bank-name,wave32	audio.rpf/sfx/Core.Streams.rpf/cell_ringtone_ifruit_marimba.awc	1	both tracks of the bank: <stem>_haptics (bass only, controller vibration) and <stem>_speaker (full mix); the pair matches the stem's inner joaat state
 1a4ec4b2	AGITATED_SPUR_01	likely	sparkiv	hash29,family:6,stem-state,shared-banks:2	audio.rpf/sfx/core.animals.rpf/horse_01.awc	2	method:shared-family+gpu-stem (two common words (3.9 chance hits in 9e6))
 1a4f753b	P0128_PLASTIC_MOUSE_BREAK_02	verified	sparkiv	hash29,bank-name,family:10,content:bank-family	audio.rpf/sfx/core.props.rpf/p0128_plastic_mouse.awc	1	method:awc-family
 1a4fec75	EXCITED_09	likely	rdr2-audiotracks,sparkiv	hash29,rdr2-name,family:12	audio.rpf/sfx/core.animals.rpf/macaquerhesus.awc	3	method:awc-family
@@ -4587,6 +4600,7 @@ hash	text	status	sources	evidence	bank	count	note
 1d22a2e8	SHUT_DOWN_06	likely	sparkiv	hash29,family:10,stem-state,shared-banks:11,wave32	audio.rpf/sfx/core.vehicles.engines.rpf/(unnamed)/1368EC6EFCCC5B77.awc	11	method:shared-family+gpu-stem (two common words (3.9 chance hits in 9e6))
 1d231f12	VEH_DEFORM_05	likely	sparkiv	hash29,family:12,bank-word,shared-banks:1	audio.rpf/sfx/core.resident.rpf/vehicles.collisions.legacy.awc	1	method:awc-family-gpu (stem word in the bank name)
 1d23f00a	P0132_WOOD_FENCE_BREAK_07	verified	sparkiv	hash29,bank-name,family:9,content:bank-family	audio.rpf/sfx/core.props.rpf/p0132_wood_fence.awc	1	method:awc-family
+1d2445eb	synth_arp_speaker	likely	sparkiv	hash29,bank-name,wave32	audio.rpf/sfx/Core.Streams.rpf/cell_ringtone_synth_arp.awc	1	both tracks of the bank: <stem>_haptics (bass only, controller vibration) and <stem>_speaker (full mix); the pair matches the stem's inner joaat state
 1d25537e	BARK_42	guess	sparkiv	hash29,family:43,wave32	audio.rpf/sfx/core.animals.rpf/dog.yorkshireterrier.awc	1	method:awc-family
 1d2674c2	BOAR_GRUNTS_04	verified	sparkiv	hash29,bank-name,family:4,stem-state,shared-banks:2,wave32	audio.rpf/sfx/core.ambience.bankloaded.rpf/boar.awc	2	method:shared-family+gpu-stem (common word + word (43 chance hits in 1e8))
 1d267567	TACO_CHEW_06	likely	sparkiv	hash29,family:8,bank-word,shared-banks:1	audio.rpf/sfx/core.props.rpf/props.food_taco_foley.awc	1	method:awc-family-gpu (stem word in the bank name)
@@ -4605,6 +4619,7 @@ hash	text	status	sources	evidence	bank	count	note
 1d3fe694	SCREAM_SEQUENCE_09	likely	sparkiv	hash29,family:14,stem-state,shared-banks:3	audio.rpf/sfx/core.animals.rpf/capuchin.awc	3	method:shared-family+gpu-stem (common word + word (43 chance hits in 1e8))
 1d4422d1	IGNORED_LOOP_01	guess	sparkiv	hash29,family:9,shared-banks:6	audio.rpf/sfx/Core.Speech.Ped.rpf/00C8AF2D40B8A514.awc	6	method:speech-family-gpu
 1d470d63	UPSET_05	likely	sparkiv	hash29,family:10,stem-state,shared-banks:3	audio.rpf/sfx/core.animals.rpf/capuchin.awc	3	method:shared-family+gpu-stem (one word (0.01 chance hits))
+1d4a159f	simple_synth_speaker	likely	sparkiv	hash29,bank-name,wave32	audio.rpf/sfx/Core.Streams.rpf/cell_ringtone_simple_synth.awc	1	both tracks of the bank: <stem>_haptics (bass only, controller vibration) and <stem>_speaker (full mix); the pair matches the stem's inner joaat state
 1d4e65b8	INDUSTRIAL_LARGE_FACTORY_AMBIENT_A_LOOP_02	verified	sparkiv	hash29,bank-name,family:8,content:bank-family	audio.rpf/sfx/core.ambience.bankloaded.rpf/industrial_large_factory_ambient_a.awc	1	method:awc-family
 1d4ee135	CREAK_ONESHOT_15	likely	sparkiv	hash29,family:20,stem-state,shared-banks:2	audio.rpf/sfx/core.props.rpf/props.chair_wood.awc	2	method:shared-family+gpu-stem (two common words (3.9 chance hits in 9e6))
 1d4f7993	CHICKEN_SCREAM_10	verified	sparkiv	hash29,bank-name,family:11,content:bank-family	audio.rpf/sfx/core.animals.rpf/chicken.awc	1	method:awc-family
@@ -4782,6 +4797,7 @@ hash	text	status	sources	evidence	bank	count	note
 1e7b059f	FOX_CLOSE_15	verified	sparkiv	hash29,bank-name,family:19,content:bank-family,wave32	audio.rpf/sfx/core.ambience.bankloaded.rpf/fox.awc	1	method:awc-family
 1e7fb2d1	BREATH_MEDIUM_04	likely	rdr2-audiotracks,sparkiv	hash29,rdr2-name,family:10	audio.rpf/sfx/core.animals.rpf/horse_01.awc	2	method:awc-family
 1e80a3ee	IDLE_42	guess	sparkiv	hash29,family:43,wave32	audio.rpf/sfx/core.animals.rpf/cockatoo.awc	1	method:awc-family
+1e812d35	arp_bender_speaker	likely	sparkiv	hash29,bank-name,wave32	audio.rpf/sfx/Core.Streams.rpf/cell_ringtone_arp_bender.awc	1	both tracks of the bank: <stem>_haptics (bass only, controller vibration) and <stem>_speaker (full mix); the pair matches the stem's inner joaat state
 1e81ca87	TAKEOFF_LAND_15	likely	sparkiv	hash29,family:15,stem-state,shared-banks:1	audio.rpf/sfx/core.animals.rpf/chickadee.awc	1	method:shared-family+gpu-stem (domain search, two words (0.01-0.04 chance hits))
 1e824065	SUITCASE_CATCH_05	verified	sparkiv	hash29,bank-name,family:6,content:bank-family	audio.rpf/sfx/core.props.rpf/props.suitcase.awc	1	method:awc-family
 1e825ef3	GROWL_ATTACK_09	likely	sparkiv	hash29,family:20,stem-state,shared-banks:9	audio.rpf/sfx/core.animals.rpf/coyote.awc	9	method:shared-family+gpu-stem (two common words (3.9 chance hits in 9e6))
