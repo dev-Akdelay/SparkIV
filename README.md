@@ -11,6 +11,8 @@ A file browser, viewer and editor for **Grand Theft Auto IV** and **Episodes fro
 
 This fork rebuilds SparkIV as a **WinUI 3 app on .NET 10**. Its viewers render the game's data the way the game does. The cutscene viewer, for example, reproduces the game's lighting, shadows and post effects. Findings about the file formats and the renderer are documented under [`docs/`](docs/GtaIV/Pc/data-support.md).
 
+**Join the SparkIV community on [Discord](https://discord.gg/ZqNwd5D9bA).**
+
 ## Features
 
 - Browse the game's IMG and RPF archives of GTA IV, The Lost and Damned and The Ballad of Gay Tony.
