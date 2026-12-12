@@ -17,6 +17,8 @@
     <UseWPF>true</UseWPF>
     <!-- WFO1000 (designer serialization of public control properties) only matters in the designer, and these views are replaced by WinUI. -->
     <NoWarn>$(NoWarn);WFO1000</NoWarn>
+    <!-- GtaVI\Save\SaveMac.cs calls the game's own save code through function pointers. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

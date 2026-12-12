@@ -657,6 +657,34 @@ namespace SparkIV.WinUI.Cli
 
     #region games
 
+    /// <summary>
+    /// Not listed: the save editor starts SparkIV with it to compute a GTA VI save's authentication code in a process
+    /// of its own, since that runs the game's code ("gtavi-save-mac &lt;executable&gt; &lt;file&gt;": the code over
+    /// the whole file, as hex on standard output).
+    /// </summary>
+    internal const string SaveMacCommandName = "gtavi-save-mac";
+
+    private static int SaveMacCommand(string[] args)
+    {
+      if (args.Length != 2)
+      {
+        Console.Error.WriteLine("Usage: SparkIV " + SaveMacCommandName + " <game_scarlett_master.exe> <file>");
+        return Error;
+      }
+      try
+      {
+        var exe = RageLib.GtaVI.Save.SaveExecutable.Open(System.IO.File.ReadAllBytes(args[0]));
+        byte[] data = System.IO.File.ReadAllBytes(args[1]);
+        Console.Out.WriteLine(Convert.ToHexString(RageLib.GtaVI.Save.SaveMac.Compute(exe, data)));
+        return Ok;
+      }
+      catch (Exception ex) when (ex is System.IO.IOException or System.IO.InvalidDataException or InvalidOperationException or UnauthorizedAccessException)
+      {
+        Console.Error.WriteLine(ex.Message);
+        return Error;
+      }
+    }
+
     private static int GamesCommand(Arguments arguments, CliSession session)
     {
       var output = Console.Out;

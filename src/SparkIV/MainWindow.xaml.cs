@@ -378,6 +378,9 @@ namespace SparkIV.WinUI
       }
     }
 
+    /// <summary>The GTA VI save editor, in a window of its own.</summary>
+    private void Saves_Click(object sender, RoutedEventArgs e) => SaveEditorWindow.Open();
+
     /// <summary>
     /// Opens an .rpf, .img or .ttpf file (also when SparkIV is started with one). An encrypted archive's key
     /// comes from its game: the one it lies in, else the one asked for (<paramref name="install"/> when that was

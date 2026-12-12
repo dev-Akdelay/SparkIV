@@ -351,6 +351,26 @@ namespace RageLib.GtaVI.Scripting
       }
     }
 
+    /// <summary>All hashed string constants of the name list ("$text" lines), as (hash, text).</summary>
+    public static List<KeyValuePair<uint, string>> AllHashStrings()
+    {
+      lock (NamesLock)
+      {
+        if (_names == null) LoadNames(null);
+        return new List<KeyValuePair<uint, string>>(_hashStrings);
+      }
+    }
+
+    /// <summary>A name from the list hashed as written (joaat, case-sensitive: methods, fields, save keys), or null.</summary>
+    public static string? LookupName(uint hash)
+    {
+      lock (NamesLock)
+      {
+        if (_names == null) LoadNames(null);
+        return _names!.Value.Item2.TryGetValue(hash, out var s) ? s : null;
+      }
+    }
+
     /// <summary>Confidence of a type name given as "@HASH Name ?" (0 = sure / not from such a line).</summary>
     public static int TypeLevel(uint hash) { lock (NamesLock) return _typeLevels.TryGetValue(hash, out int l) ? l : 0; }
 

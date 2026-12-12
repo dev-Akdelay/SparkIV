@@ -132,7 +132,7 @@ namespace SparkIV.WinUI.Cli
         return false;
       }
       string first = args[0].ToLowerInvariant();
-      return HelpWords.Contains(first) || VersionWords.Contains(first) || Commands.Any(c => c.Name == first) || IsMistypedCommand(args[0]);
+      return HelpWords.Contains(first) || VersionWords.Contains(first) || Commands.Any(c => c.Name == first) || first == SaveMacCommandName || IsMistypedCommand(args[0]);
     }
 
     /// <summary>
@@ -155,6 +155,10 @@ namespace SparkIV.WinUI.Cli
       {
         Console.Out.WriteLine("SparkIV " + Version);
         return Ok;
+      }
+      if (first == SaveMacCommandName)
+      {
+        return SaveMacCommand(args.Skip(1).ToArray());
       }
 
       var command = Commands.FirstOrDefault(c => c.Name == first);

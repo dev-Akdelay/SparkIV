@@ -72,6 +72,9 @@
                     <KeyboardAccelerator Modifiers="Control" Key="O" />
                 </AppBarButton.KeyboardAccelerators>
             </AppBarButton>
+            <AppBarButton x:Name="SavesButton" Label="GTA VI saves" Click="Saves_Click" ToolTipService.ToolTip="Open, read and change GTA VI save games">
+                <AppBarButton.Icon><FontIcon Glyph="&#xE81C;" /></AppBarButton.Icon>
+            </AppBarButton>
             <AppBarSeparator />
             <AppBarButton x:Name="ExportButton" Label="Export" Click="Export_Click" IsEnabled="False" ToolTipService.ToolTip="Export the selected files and folders">
                 <AppBarButton.Icon><FontIcon Glyph="&#xEDE1;" /></AppBarButton.Icon>
