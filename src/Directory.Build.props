@@ -2,7 +2,12 @@
 
   <PropertyGroup>
     <!-- One version for SparkIV and its libraries. Scheme and the criteria for 1.0: docs/versioning.md. -->
-    <Version>0.9.0-alpha.12</Version>
+    <Version>0.9.0-alpha.13</Version>
+    <!-- The program files' details (Properties → Details in Explorer); the launcher Velopack installs copies them. -->
+    <Authors>reditec</Authors>
+    <Company>reditec</Company>
+    <Product>SparkIV</Product>
+    <Copyright>Copyright (C) 2026 reditec. GNU GPL v3.</Copyright>
   </PropertyGroup>
 
 </Project>

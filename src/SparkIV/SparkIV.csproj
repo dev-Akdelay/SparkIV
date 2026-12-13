@@ -12,6 +12,7 @@
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <RootNamespace>SparkIV.WinUI</RootNamespace>
     <AssemblyName>SparkIV</AssemblyName>
+    <Description>File viewer and editor for Rockstar's RAGE games (GTA IV, RDR2, GTA VI). Open source, GNU GPL v3.</Description>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\SparkIV.ico</ApplicationIcon>
     <Platforms>x64</Platforms>

@@ -2,6 +2,46 @@
 
 Versions follow [Semantic Versioning](docs/versioning.md); 1.0 will be the first version that fully supports GTA IV (PC). SparkIV shows this file in Settings → About, and after an update the part of the new version.
 
+## v0.9.0-alpha.13 – 2026-12-13
+
+> **Grand Theft Auto VI support is highly experimental. None of its features are finished.** Expect files that don't open, wrong names, wrong or missing textures, models and sounds, decompiled scripts that aren't right and saves the game doesn't take as expected. GTA VI archives (Xbox Series and PlayStation 5) are read-only: edit mode is not available for them.
+
+### GTA VI: save games (new)
+
+- "GTA VI saves" in the main window's bar opens the save editor: the save slots, the player profile and the settings, read and written with all their checks. Before SparkIV replaces a save, it backs it up.
+- "Play a mission": choose a story mission from the list (title, chapter and description as in the game, in the game's language), and SparkIV makes a save that starts with it, in a free slot. It works forwards and backwards, also from a save made at a mission's start. Missions before the one chosen count as played, the ones after it as not played. The rewards of the missions skipped this way are not given.
+- "Story progress" lists the story missions by chapter with their state, and the other missions and activities the save keeps. Expert tabs show the story flags and every block of the save.
+- Not possible yet: the last missions of the story, where a choice made earlier decides the way. The story summary in the pause menu and the percentage of a new save are right once the game has saved again.
+- It needs the game's executable (`game_scarlett_master.exe`); the story missions also need the game folder (Settings).
+
+### GTA VI: interactive music (new)
+
+- The score banks (`audio.rpf\sfx\Core.Score.rpf`) hold every mission's music as stems. "Play as interactive music" in a score bank's menu, or the music chunk of the audio metadata, opens a music player: pads for the moments of a mission, changes on the next bar or beat as in the game, follow sections, lanes with zoom and jumping, a mixer with meters, faders, pan, mute and solo per stem, and stereo, 5.1 or 7.1 output.
+- "Mission flow": the music events the mission scripts trigger, in their order, with the mission stage that starts them; where the game's state decides, the player offers both ways.
+- Loops are seamless.
+- Command line: `export … --as music` writes a WAV per section, `--as music-text` lists a score bank's sections, stems and events.
+- Xbox Series and PlayStation 5.
+
+### GTA VI: names
+
+- 4,821 track names of the player speech (Jason's and Lucia's voice banks): player speech goes from 23 % to over 39 % named. Each voice bank holds the tracks of a range of first letters (`_ac`: A to C …); names outside a bank's range are no longer shown.
+- 1,053 mission stage names, shown in the music player's mission flow.
+- 272 names for save keys, story flags and mission ids.
+
+### Everything else
+
+- File list: "Copy path" in the context menu gives the full path, from the folder or archive on disk through every archive in archives to the file.
+- Debug builds are a window program again; their command line is `SparkIV.Cli.exe`. Release builds are unchanged.
+- The program files name their publisher and copyright (Properties → Details).
+- Updating from alpha.12 downloads the full package once; there is no delta package for this version.
+
+### Tested before this release
+
+- GTA VI, both builds: every archive (2,550 on the Xbox, 2,556 on the PS5) and every texture, model, audio bank, audio metadata file and text database opened, and the start of every one of the 1.6 million audio streams decoded. The results are the same as for alpha.12; the known gaps remain (1,387 Xbox pool textures need parts of the BCPack codec that SparkIV doesn't decode yet, 341 short Opus streams of the police dispatch don't decode).
+- Scripts: all 745 story scripts decompiled on both builds, with the same text on both.
+- Interactive music: all 243 score banks of the music exported as music (2,594 WAV files, Xbox) and as text on both builds, with the same text on both; the music player opened from a score bank.
+- Save editor: saves moved forwards and backwards in the story, also from a save made at a mission's start; in each the chosen mission was the next one.
+
 ## v0.9.0-alpha.12 – 2026-12-06
 
 > **Grand Theft Auto VI support is highly experimental. None of its features are finished.** Expect files that don't open, wrong names, wrong or missing textures, models and sounds, and decompiled scripts that aren't right. GTA VI archives (Xbox Series and PlayStation 5) are read-only: edit mode is not available for them.
