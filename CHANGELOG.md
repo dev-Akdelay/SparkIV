@@ -33,7 +33,6 @@ Versions follow [Semantic Versioning](docs/versioning.md); 1.0 will be the first
 - File list: "Copy path" in the context menu gives the full path, from the folder or archive on disk through every archive in archives to the file.
 - Debug builds are a window program again; their command line is `SparkIV.Cli.exe`. Release builds are unchanged.
 - The program files name their publisher and copyright (Properties → Details).
-- Updating from alpha.12 downloads the full package once; there is no delta package for this version.
 
 ### Tested before this release
 
