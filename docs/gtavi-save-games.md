@@ -167,8 +167,9 @@ the story scripts have a title there that missions.meta does not list).
 
 Where the game goes on when a save is loaded is not decided by the mission records, the flow flags and the headers:
 it is the state of the story graph (script block `0xD9851844`, see Story graph). A save made at a mission's start
-(script block `0xC99F0815` names the mission) starts that mission again whatever its graph says. The story summary
-follows the statistics block `0x0635CBD9`.
+(script block `0xC99F0815` names the mission) starts that mission again whatever its graph says: the world events'
+block (code `0x749DFFA7`) keeps it in `0x948AEE30`, a list of 64-bit ids of what is under way (two in such a save);
+without that list the game does not start it again. The story summary follows the statistics block `0x0635CBD9`.
 
 SparkIV's "Story" tab lists the missions by chapter with their state, title and description, read from the user's
 game in the language chosen: chapters 1 to 3 and the start of chapter 4 in the order of the story summary, the rest in
@@ -206,6 +207,13 @@ Moving a save on to a later story mission: SparkIV plays the graph on from the s
 before the target are passed in the story's order (each as soon as the story allows it), the waits, calls and messages
 between them are taken, nodes that pass at once run, and what the story opens on the way stays open (side content is
 not played). Written are the graph's state, the flags set on the way, the missions passed (mission records), an empty
-`0xC99F0815` and the load menu's mission. The game takes such a save: it offers the target mission (or starts it, when
+`0xC99F0815` (and, for a save made at a mission's start, an empty `0x948AEE30` of the world events) and the load
+menu's mission. One story step is not in the story summary but needed: Building a Life (`COM_SFH_FLTPK`, after
+moving in); left open, the game starts it by itself. The game takes such a save: it offers the target mission (or starts it, when
 the story starts it by itself), and its own next save has the story where it was put. Not given: the rewards of the
 missions passed this way. Not reached yet: the end of the story, where a choice made in a mission decides the way.
+
+A mission the save has played already is reached from the story's start (the node no other node leads to; played on
+from there the graph comes to the Prologue save's state): then the story's own flags (those the graph sets or tests,
+and the chapter flags) and the mission records of the missions from the target on are taken back. SparkIV's "Play a
+mission" tab lists the story missions; the one chosen becomes the next mission of a new save.

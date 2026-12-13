@@ -63,6 +63,12 @@ namespace RageLib.GtaVI.Save
 
     public Dictionary<uint, Node> Nodes { get; } = new Dictionary<uint, Node>();
 
+    /// <summary>The node the story starts from (the one no other node leads to).</summary>
+    public uint Start { get; private set; }
+
+    /// <summary>Every flag the graph sets or tests: the story's own flags.</summary>
+    public HashSet<uint> StoryFlags { get; } = new HashSet<uint>();
+
     /// <summary>The flag a mission node sets when it is done (parameter 0x6B2D33C9).</summary>
     public Dictionary<uint, uint> MissionFlag { get; } = new Dictionary<uint, uint>();
 
@@ -153,6 +159,17 @@ namespace RageLib.GtaVI.Save
           g.Content[node] = (BinaryPrimitives.ReadUInt32LittleEndian(contentRecords.AsSpan(i + 16)), BinaryPrimitives.ReadUInt32LittleEndian(contentRecords.AsSpan(i + 20)));
       }
       if (g.Nodes.Count == 0) throw new InvalidDataException("The story graph has no nodes.");
+      var reached = new HashSet<uint>(g.Nodes.Values.SelectMany(n => n.Connections).SelectMany(c => c.Activates));
+      g.Start = g.Nodes.Keys.Where(id => !reached.Contains(id)).OrderBy(id => id).FirstOrDefault();
+      g.StoryFlags.UnionWith(g.MissionFlag.Values);
+      g.StoryFlags.UnionWith(g.NodeFlag.Values);
+      g.StoryFlags.UnionWith(g.ConditionFlag.Values);
+      for (int c = 1; c <= 7; c++)
+      {
+        g.StoryFlags.Add(GtaVIMissionCatalog.Joaat("flowchapter" + c));
+        g.StoryFlags.Add(GtaVIMissionCatalog.Joaat("flowchapter" + c + "complete"));
+      }
+      g.StoryFlags.Add(GtaVIMissionCatalog.Joaat("flowintroprologuecomplete"));
       return g;
     }
 
@@ -518,10 +535,13 @@ namespace RageLib.GtaVI.Save
     private const uint GraphBlock = 0xD9851844, GraphState = 0xB1C573D9, GraphHead = 0x34A340F1, HeadName = 0xE30A73B2, HeadVersion = 0x53149A19;
     private const uint ActiveList = 0xAABFE8DB, DoneList = 0xE528EDB8, NodeId = 0xE30A73B2, NodeState = 0xFD24CF9C, NodeFlags = 0x7C27F103;
     private const uint ResumeBlock = 0xC99F0815, ResumeInner = 0xD1537274, ResumeLast = 0xAA203BC7, ResumeMission = 0x3E00C071;
+    private const uint CodeWrapper = 0x7A47CB05, WorldEventsBlock = 0x749DFFA7, WorldEventsUnderWay = 0x948AEE30;
 
     public sealed class Result
     {
       public bool Reached;
+      /// <summary>Played from the story's start (the target was played already in the save).</summary>
+      public bool FromStart;
       public List<string> Passed = new List<string>();
       public int Active, Done, FlagsAdded;
     }
@@ -606,9 +626,21 @@ namespace RageLib.GtaVI.Save
         if (long.TryParse(item.Get(NodeId)?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long id)) done.Add(unchecked((uint)id));
 
       var before = flags.Set;
-      var sim = new GtaVIStorySimulator(graph, active, done, before);
       var variants = catalog.Missions.Select(m => m.Id).ToList();
-      var result = new Result { Reached = sim.PlayTo(target.Id, catalog.StoryOrder(), variants) };
+      var order = catalog.StoryOrder();
+      // From where the save is (keeps what was played besides the story); a mission already played is reached from
+      // the story's start instead, with the story's own flags and records of the missions after it taken back.
+      bool playedAlready = missions.Progress(target) == MissionProgress.Passed ||
+                           catalog.Missions.Any(m => m.VariantOf == target && missions.Progress(m) == MissionProgress.Passed);
+      var sim = new GtaVIStorySimulator(graph, active, done, before);
+      var result = new Result { Reached = !playedAlready && sim.PlayTo(target.Id, order, variants) };
+      if (!result.Reached)
+      {
+        var kept = before.Where(f => !graph.StoryFlags.Contains(f)).ToList();
+        sim = new GtaVIStorySimulator(graph, new[] { new KeyValuePair<uint, (short, short)>(graph.Start, (1, 0)) }, Array.Empty<uint>(), kept);
+        result.Reached = sim.PlayTo(target.Id, order, variants);
+        result.FromStart = true;
+      }
       if (!result.Reached) return result;
 
       // the story graph's state, both lists in the order of the ids as signed numbers
@@ -623,12 +655,37 @@ namespace RageLib.GtaVI.Save
       graphBlock!.MarkChanged();
 
       var had = new HashSet<uint>(before);
+      if (result.FromStart)
+        foreach (uint f in before)
+          if (graph.StoryFlags.Contains(f) && !sim.Flags.Contains(f)) { flags.Change(f, false); had.Remove(f); }
       foreach (uint f in sim.Flags)
         if (had.Add(f)) { flags.Change(f, true); result.FlagsAdded++; }
       foreach (string id in sim.Passed)
       {
         missions.MarkPassed(GtaVIMissionCatalog.Joaat(id));
         result.Passed.Add(id);
+      }
+      if (result.FromStart)
+      {
+        // the story missions from the target on are not played yet (nor their variants)
+        var passed = new HashSet<string>(sim.Passed, StringComparer.OrdinalIgnoreCase);
+        foreach (string id in order.SkipWhile(id => !string.Equals(id, target.Id, StringComparison.OrdinalIgnoreCase)))
+        {
+          if (passed.Contains(id)) continue;
+          missions.MarkNotPassed(GtaVIMissionCatalog.Joaat(id));
+          foreach (string v in variants)
+            if (v.StartsWith(id + "_", StringComparison.OrdinalIgnoreCase)) missions.MarkNotPassed(GtaVIMissionCatalog.Joaat(v));
+        }
+      }
+
+      // A save made at a mission's start: the world events' list of what is under way (code block 0x749DFFA7,
+      // 0x948AEE30) holds that mission; without it the game does not start it again.
+      if (MissionResumed(save) != null &&
+          doc.Blocks.FirstOrDefault(b => !b.IsScript && b.Hash == WorldEventsBlock) is JsavBlock events &&
+          events.Root.Get(CodeWrapper)?.Get(WorldEventsBlock)?.Get(WorldEventsUnderWay) is JsavNode underWay)
+      {
+        underWay.Members.RemoveAll(kv => kv.Key == "$data");
+        events.MarkChanged();
       }
 
       // no mission to start again on load
@@ -640,7 +697,12 @@ namespace RageLib.GtaVI.Save
       }
 
       int storyPassed = sim.Passed.Count(id => catalog.ById(id) is GtaVIMission m && !m.IsOptional);
-      save.SetSummary(target.Index, save.Percent, target.Title.Length > 0 ? target.Title : target.Id, save.StoryMissionsPassed + storyPassed);
+      int passedNow = result.FromStart ? storyPassed : save.StoryMissionsPassed + storyPassed;
+      // The load menu's completion until the game saves again: about the share of story missions passed (the game
+      // counts more than the story; it puts in its own number with its next save).
+      float estimate = passedNow * 100f / Math.Max(1, catalog.Story.Count(m => !m.IsOptional));
+      float percent = result.FromStart ? Math.Min(save.Percent, estimate) : Math.Max(save.Percent, estimate);
+      save.SetSummary(target.Index, percent, target.Title.Length > 0 ? target.Title : target.Id, passedNow);
       result.Active = sim.Active.Count;
       result.Done = sim.Done.Count;
       return result;

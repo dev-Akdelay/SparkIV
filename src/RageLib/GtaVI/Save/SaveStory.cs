@@ -202,7 +202,10 @@ namespace RageLib.GtaVI.Save
       var order = new List<string>();
       foreach (var chapter in StorySummary.OrderBy(kv => kv.Key))
         foreach (string id in chapter.Value)
+        {
           order.Add(GraphIds.TryGetValue(id, out string? graphId) ? graphId : id);
+          if (StepsAfter.TryGetValue(id, out string? step)) order.Add(step);
+        }
       foreach (var m in Story.Where(m => m.Chapter >= 4 && !m.IsVariant).OrderBy(m => m.Index))
         if (!order.Contains(m.Id, StringComparer.OrdinalIgnoreCase)) order.Add(m.Id);
       return order;
@@ -212,6 +215,15 @@ namespace RageLib.GtaVI.Save
     private static readonly Dictionary<string, string> GraphIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
       ["robbergetawaydriverprep"] = "COM_ROB_DRIVEPREP",
+    };
+
+    /// <summary>
+    /// Story steps the story summary does not show but the story needs: the game starts them by itself while they
+    /// are open (Building a Life, the safehouse after moving in).
+    /// </summary>
+    private static readonly Dictionary<string, string> StepsAfter = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+      ["COM_SFH_MVFN"] = "COM_SFH_FLTPK",
     };
 
     /// <summary>
@@ -462,6 +474,23 @@ namespace RageLib.GtaVI.Save
       _script = script;
       _states = states;
       _played = played;
+    }
+
+    /// <summary>Takes back a mission's passed state in both places (for a story moved back before it).</summary>
+    public void MarkNotPassed(uint hash)
+    {
+      foreach (var item in _states.Items)
+      {
+        if (item.Get(StateHash)?.IsHash(out uint h) != true || h != hash) continue;
+        var bits = item.Get(StateBits);
+        if (bits != null && int.TryParse(bits.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) && (v & BitPassed) != 0)
+        {
+          bits.SetInteger(v & ~BitPassed);
+          _code.MarkChanged();
+        }
+      }
+      int removed = _played.Items.RemoveAll(i => PlayedHashOf(i) == hash);
+      if (removed > 0) _script.MarkChanged();
     }
 
     /// <summary>

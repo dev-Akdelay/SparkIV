@@ -90,7 +90,61 @@
             </Border>
 
             <Pivot x:Name="Tabs" Grid.Column="1">
-                <PivotItem Header="Story">
+                <PivotItem Header="Play a mission">
+                    <Grid RowSpacing="10" Padding="0,8,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Border Background="{ThemeResource LayerFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1" CornerRadius="8" Padding="16,12">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="Which mission do you want to play?" Style="{StaticResource SubtitleTextBlockStyle}" />
+                                <TextBlock x:Name="PlayIntro" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                        <AutoSuggestBox x:Name="PlayFilter" Grid.Row="1" PlaceholderText="Search for a mission by its name" QueryIcon="Find"
+                                        TextChanged="PlayFilter_TextChanged" />
+                        <ListView x:Name="PlayList" Grid.Row="2" SelectionMode="Single" SelectionChanged="PlayList_SelectionChanged">
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="local:PlayMissionItem">
+                                    <Grid ColumnSpacing="12" Padding="0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Glyph="{x:Bind Glyph}" FontSize="16" VerticalAlignment="Top" Margin="0,2,0,0" />
+                                        <StackPanel Grid.Column="1" Spacing="2">
+                                            <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                                            <TextBlock Text="{x:Bind Detail}" Style="{StaticResource CaptionTextBlockStyle}"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock Text="{x:Bind Description}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                                                       MaxLines="2" TextTrimming="WordEllipsis" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                        <Grid Grid.Row="3" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="PlayChoice" TextWrapping="Wrap" VerticalAlignment="Center" Text="Choose a mission in the list." />
+                            <Button x:Name="PlayButton" Grid.Column="1" Style="{StaticResource AccentButtonStyle}" IsEnabled="False" Click="PlayButton_Click"
+                                    AutomationProperties.Name="Create the save"
+                                    ToolTipService.ToolTip="Write a new save in which the chosen mission is the next one">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE768;" FontSize="16" />
+                                    <TextBlock Text="Create the save" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </Grid>
+                </PivotItem>
+                <PivotItem Header="Story progress">
                     <Grid RowSpacing="10" Padding="0,8,0,0">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />

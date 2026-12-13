@@ -1,4 +1,4 @@
-﻿/**********************************************************************\
+/**********************************************************************\
 
  SparkIV
  Copyright (C) 2026  reditec
@@ -199,6 +199,10 @@ namespace SparkIV.WinUI
       StoryHeadline.Text = "";
       StoryFacts.Text = "";
       StoryHelp.Text = "";
+      _stateOf = null;
+      PlayList.ItemsSource = null;
+      PlayIntro.Text = "Choose a save on the left first.";
+      PlayButton.IsEnabled = false;
       ShowDetail(null);
     }
 
@@ -424,7 +428,17 @@ namespace SparkIV.WinUI
       _ => "Chapter " + chapter.ToString(CultureInfo.InvariantCulture),
     };
 
+    /// <summary>The state of each story mission in the open save (null when it is not known).</summary>
+    private Func<GtaVIMission, MissionProgress>? _stateOf;
+
     private void ShowStory()
+    {
+      _stateOf = null;
+      ShowStoryProgress();
+      ShowPlay();
+    }
+
+    private void ShowStoryProgress()
     {
       MissionPanel.Children.Clear();
       StoryHeadline.Text = "";
@@ -475,6 +489,7 @@ namespace SparkIV.WinUI
         var p = progress.Progress(m);
         return p == MissionProgress.NotReached && open.Contains(m) ? MissionProgress.Available : p;
       }
+      _stateOf = StateOf;
 
       var next = _catalog.Story.Where(m => !m.IsOptional && StateOf(m) == MissionProgress.Available).ToList();
       var named = progress.Named;
@@ -489,21 +504,9 @@ namespace SparkIV.WinUI
       int passed = storyOnly.Count(m => StateOf(m) == MissionProgress.Passed);
       facts.Append("  ·  " + passed + " of " + required + " story missions done");
       StoryFacts.Text = facts.ToString();
-      // Going on at a later mission: the story graph of the game moves the save's story on.
-      Guid? resumed = SaveStoryJump.MissionResumed(_save);
-      bool canJump = _graph != null && resumed == null && SaveStoryJump.Matches(_save, _graph);
-      var help = new StringBuilder("The story missions by chapter, as this save records them, with the game's own names. Chapters 1 to 3 and the " +
-                                   "start of chapter 4 are in the order of the game's story summary (pause menu, Progress); the rest in the order of its mission list.");
-      if (canJump)
-        help.Append(" To go on at a later story mission, choose “Play from here” next to it: SparkIV plays the story on to it and writes a new save.");
-      else if (resumed != null)
-        help.Append(" This save was made when a mission started, and the game starts that mission again when it is loaded, so SparkIV cannot move its story on. " +
-                    "Load it in the game, play on until you are in free roam and save there (pause menu, Game, Save); that save can be moved on.");
-      else if (_graph == null && _graphError != null)
-        help.Append(" Moving the story on is not possible: " + _graphError);
-      else if (_graph != null)
-        help.Append(" Moving the story on is not possible: this save's story is of another version of the game.");
-      StoryHelp.Text = help.ToString();
+      StoryHelp.Text = "The story missions by chapter, as this save records them, with the game's own names. Chapters 1 to 3 and the " +
+                       "start of chapter 4 are in the order of the game's story summary (pause menu, Progress); the rest in the order of its mission list. " +
+                       "To play a mission of your choice, use “Play a mission”.";
 
       string filter = MissionFilter.Text.Trim();
       bool showOptional = ShowOptional.IsChecked == true;
@@ -523,9 +526,7 @@ namespace SparkIV.WinUI
         });
         foreach (var m in missions)
         {
-          var state = StateOf(m);
-          Action? jump = canJump && !m.IsOptional && state == MissionProgress.NotReached ? () => JumpTo(m) : null;
-          MissionPanel.Children.Add(MissionRow(m, state, inferred: inferred.Contains(m), jump: jump));
+          MissionPanel.Children.Add(MissionRow(m, StateOf(m), inferred: inferred.Contains(m)));
         }
       }
 
@@ -560,6 +561,88 @@ namespace SparkIV.WinUI
         }
       }
     }
+
+    #region Play a mission
+
+    /// <summary>Why no mission can be chosen for the open save, or null when one can.</summary>
+    private string? PlayBlocker()
+    {
+      if (_save == null) return "Choose a save on the left first. Its money, cars, weapons and clothes are kept in the new save.";
+      if (_save.Type != 1) return "This is not a story save (it is the " + (_save.Type == 3 ? "player profile" : "settings") + "). Choose a story save on the left.";
+      if (_save.Document == null) return "The save is not read yet: SparkIV needs GTA VI's executable for it. Choose it when SparkIV asks, or set the game's folder in Settings.";
+      if (_catalog == null) return "SparkIV reads the missions from your game. Set the game's folder in Settings, then press Reload.";
+      if (_graph == null) return _graphError ?? "The story is being read from your game …";
+      if (!SaveStoryJump.Matches(_save, _graph)) return "This save is from another version of the game than the one in your game folder.";
+      return null;
+    }
+
+    private void ShowPlay()
+    {
+      var selected = (PlayList.SelectedItem as PlayMissionItem)?.Mission;
+      PlayList.ItemsSource = null;
+      string? blocker = PlayBlocker();
+      if (blocker != null || _catalog == null || _stateOf == null)
+      {
+        PlayIntro.Text = blocker ?? "The story of this save is not read.";
+        UpdatePlayChoice();
+        return;
+      }
+      PlayIntro.Text = "Choose a story mission and press “Create the save”. SparkIV writes a new save in which that mission is the next one to play, " +
+                       "whether it comes before or after where you are now. Your money, cars, weapons and clothes come from “" + (_slot?.Title ?? "this save") +
+                       "”. Then load the new save in the game: pause menu, Game, Load.";
+      string filter = PlayFilter.Text.Trim();
+      var items = new List<PlayMissionItem>();
+      foreach (var m in _catalog.Story.Where(m => !m.IsOptional))
+      {
+        if (filter.Length > 0 && !m.Title.Contains(filter, StringComparison.CurrentCultureIgnoreCase) &&
+            !m.Description.Contains(filter, StringComparison.CurrentCultureIgnoreCase) && !m.Id.Contains(filter, StringComparison.OrdinalIgnoreCase))
+          continue;
+        var state = _stateOf(m);
+        string status = state switch
+        {
+          MissionProgress.Passed => "played",
+          MissionProgress.Available => "next in this save",
+          _ => "not played yet",
+        };
+        items.Add(new PlayMissionItem
+        {
+          Mission = m,
+          Title = m.Title.Length > 0 ? m.Title : m.Id,
+          Detail = ChapterName(m.Chapter) + "  ·  " + status,
+          Description = m.Description,
+          Glyph = state switch { MissionProgress.Passed => "", MissionProgress.Available => "", _ => "" },
+        });
+      }
+      PlayList.ItemsSource = items;
+      if (selected != null && items.FirstOrDefault(i => i.Mission == selected) is PlayMissionItem again) PlayList.SelectedItem = again;
+      // show where the save is: its next mission
+      if ((PlayList.SelectedItem as PlayMissionItem ?? items.FirstOrDefault(i => _stateOf(i.Mission) == MissionProgress.Available)) is PlayMissionItem here)
+        PlayList.ScrollIntoView(here, ScrollIntoViewAlignment.Leading);
+      UpdatePlayChoice();
+    }
+
+    private void UpdatePlayChoice()
+    {
+      var item = PlayList.SelectedItem as PlayMissionItem;
+      bool can = item != null && PlayBlocker() == null && _cipher != null && _exePath != null;
+      PlayButton.IsEnabled = can;
+      PlayChoice.Text = item == null ? "Choose a mission in the list."
+        : "The new save starts with “" + item.Title + "” (" + ChapterName(item.Mission.Chapter) + "). The story missions before it count as played, those after it as not played.";
+    }
+
+    private void PlayFilter_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    {
+      if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput) ShowPlay();
+    }
+
+    private void PlayList_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdatePlayChoice();
+
+    private void PlayButton_Click(object sender, RoutedEventArgs e)
+    {
+      if (PlayList.SelectedItem is PlayMissionItem item) JumpTo(item.Mission);
+    }
+
+    #endregion
 
     private UIElement MissionRow(GtaVIMission mission, MissionProgress state, bool other = false, bool inferred = false, Action? jump = null)
     {
@@ -632,23 +715,28 @@ namespace SparkIV.WinUI
       string? parent = Path.GetDirectoryName(slot.Folder);
       var siblings = SlotList.ItemsSource is List<SaveSlot> all ? all : new List<SaveSlot>();
       string? free = parent == null ? null : SaveSlot.FreeSlotName(siblings.Where(s => string.Equals(Path.GetDirectoryName(s.Folder), parent, StringComparison.OrdinalIgnoreCase)).Select(s => s.Name));
+      if (free == null && slot.IsAutosave)
+      {
+        ShowInfo(InfoBarSeverity.Warning, "All save slots are in use",
+                 "The new save needs a free slot (the autosave is not replaced: the game writes it again and again). Delete a save you do not need in the game's load menu, then press Reload here.");
+        return;
+      }
 
       var dialog = new ContentDialog
       {
         XamlRoot = Root.XamlRoot,
-        Title = "Play from “" + title + "”?",
+        Title = "Create a save that starts with “" + title + "”?",
         Content = new TextBlock
         {
           TextWrapping = TextWrapping.Wrap,
-          Text = "SparkIV plays the story of “" + slot.Title + "” on to “" + title + "”, as the game would: the story missions before it " +
-                 "count as passed, and what the story opens on the way is open. What those missions give (money, cars, weapons, " +
-                 "contacts) is not given, and the side activities stay as they are.\n\n" +
+          Text = "The story missions before “" + title + "” count as played, those after it as not played. Your money, cars, weapons and " +
+                 "clothes stay as they are in “" + slot.Title + "”; what the skipped missions would have given you is not added.\n\n" +
                  (free != null
-                   ? "The new save is written into the free slot " + free + "; this save stays as it is."
-                   : "There is no free slot, so the new save replaces this save as its next version; the version before is kept in the backup folder.") +
-                 "\n\nThen load “" + title + "” in the game's load menu (pause menu, Game, Load). Experimental: the end of the story (the last missions) cannot be reached this way yet.",
+                   ? "The new save goes into the free save slot " + free + ". Your save “" + slot.Title + "” is not changed."
+                   : "All save slots are in use, so the new save replaces “" + slot.Title + "”. SparkIV keeps a copy of it in its backup folder.") +
+                 "\n\nAfterwards, in the game: pause menu, Game, Load, “" + title + "”.\n\nExperimental: the last missions of the story cannot be chosen yet.",
         },
-        PrimaryButtonText = "Write the save",
+        PrimaryButtonText = "Create the save",
         CloseButtonText = "Cancel",
         DefaultButton = ContentDialogButton.Primary,
       };
@@ -656,7 +744,7 @@ namespace SparkIV.WinUI
 
       try
       {
-        ShowInfo(InfoBarSeverity.Informational, "Playing the story on …", "to “" + title + "”");
+        ShowInfo(InfoBarSeverity.Informational, "Creating the save …", "with “" + title + "” as the next mission");
         string backup = Path.Combine(Backups.Folder, "GTA VI saves", slot.Name, "v" + slot.Version + "_" + DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture));
         var (result, written) = await Task.Run(() =>
         {
@@ -679,16 +767,16 @@ namespace SparkIV.WinUI
         });
         if (!result.Reached)
         {
-          ShowInfo(InfoBarSeverity.Warning, "“" + title + "” is not reached",
-                   "The story of this save does not lead to it as SparkIV plays it on (it may wait for a choice made in a mission, or be a mission of the story's end). Nothing was written.");
+          ShowInfo(InfoBarSeverity.Warning, "“" + title + "” cannot be chosen yet",
+                   "SparkIV cannot lead the story to this mission yet (the story's end depends on choices made in missions). Nothing was written.");
           return;
         }
         string name = free ?? slot.Name;
         await LoadFolderAsync();
         if (SlotList.ItemsSource is List<SaveSlot> slots && slots.FirstOrDefault(s => s.Name == name) is SaveSlot again) SlotList.SelectedItem = again;
-        ShowInfo(InfoBarSeverity.Success, "Written: the story goes on at “" + title + "”",
-                 "Saved as " + written + ". " + result.Passed.Count + " missions were passed on the way. Load it in the game's load menu (pause menu, Game, Load)." +
-                 (free == null ? " The version before is kept in " + backup + "." : ""));
+        ShowInfo(InfoBarSeverity.Success, "Done: “" + title + "” is your next mission",
+                 "In the game: pause menu, Game, Load, “" + title + "” (" + written + ")." +
+                 (free == null ? " Your previous save is kept in " + backup + "." : ""));
       }
       catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException)
       {
@@ -956,6 +1044,19 @@ namespace SparkIV.WinUI
     }
 
     #endregion
+  }
+
+  /// <summary>A story mission in the list of "Play a mission".</summary>
+  public sealed class PlayMissionItem
+  {
+    public GtaVIMission Mission { get; init; } = new GtaVIMission();
+    public string Title { get; init; } = "";
+    public string Detail { get; init; } = "";
+    public string Description { get; init; } = "";
+    public string Glyph { get; init; } = "";
+
+    /// <summary>What the list item is called (screen readers, UI automation).</summary>
+    public override string ToString() => Title + ", " + Detail;
   }
 
   /// <summary>A save container's newest version in a saves folder.</summary>
